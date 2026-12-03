@@ -1,0 +1,18 @@
+name: Gaming CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
+      - run: npm run build
+      - run: test -f dist/index.html && test -f dist/_headers && test -f dist/404.html && test -f dist/assets/site.css
