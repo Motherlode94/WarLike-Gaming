@@ -10,3 +10,6 @@ Connecter le dépôt à un projet Pages nommé warlike-gaming (nom sous réserve
 
 ## Périmètre
 Accueil, présentation du studio, navigation interne, responsive, page 404, en-têtes HTTP et CI. Le catalogue officiel (WG.02), les fiches jeux (WG.03), les comptes, le commerce et les services réseau ne sont pas encore implémentés. Aucun jeu n'est annoncé comme disponible.
+
+## WG.02 — Catalogue
+Les projets sont définis dans data/games.json. Le build génère dist/games/index.html avec validation des métadonnées et échappement HTML. Recherche et filtre de genre fonctionnent localement, sans compte. Les quatre projets sont présentés comme en développement ; visuels provisoires et aucune distribution active. Fiches individuelles prévues en WG.03.

@@ -1,0 +1,42 @@
+[
+  {
+    "id": "slime-adventure",
+    "title": "Slime Adventure",
+    "genre": "rpg",
+    "genreLabel": "Action RPG · Fantasy",
+    "summary": "Exploration, créatures, quêtes et progression dans un univers fantastique.",
+    "status": "development",
+    "theme": "slime",
+    "symbol": "SA"
+  },
+  {
+    "id": "warlike-racing",
+    "title": "WarLike Racing",
+    "genre": "racing",
+    "genreLabel": "Course automobile",
+    "summary": "Pilotage, circuits et compétitions automobiles.",
+    "status": "development",
+    "theme": "racing",
+    "symbol": "WR"
+  },
+  {
+    "id": "horror-paranormal",
+    "title": "Horror Paranormal",
+    "genre": "horror",
+    "genreLabel": "Survival Horror",
+    "summary": "Exploration, énigmes et phénomènes paranormaux.",
+    "status": "development",
+    "theme": "horror",
+    "symbol": "HP"
+  },
+  {
+    "id": "iron-defiance",
+    "title": "Iron Defiance",
+    "genre": "strategy",
+    "genreLabel": "RTS · Stratégie tactique",
+    "summary": "Commandement d’unités, factions et contrôle direct.",
+    "status": "development",
+    "theme": "iron",
+    "symbol": "ID"
+  }
+]
