@@ -1,0 +1,104 @@
+{
+  "format": "warlike.hub.backup.v1",
+  "exportedAt": "2026-12-10T00:00:00.000Z",
+  "projects": [
+    {
+      "meta": {
+        "id": "iron-defiance",
+        "name": "IRON DEFIANCE",
+        "type": "3d",
+        "accent": "#48cba9",
+        "assetPack": "starter",
+        "genre": "rts",
+        "updated": 0
+      },
+      "scene": {
+        "version": 5,
+        "workspaceMode": "3d",
+        "workspaces": {
+          "2d": {
+            "entities": [],
+            "selected": [],
+            "nextId": 1,
+            "camera": {
+              "x": 0,
+              "y": 0,
+              "zoom": 1
+            },
+            "game": {
+              "version": 1,
+              "id": "iron-defiance",
+              "title": "IRON DEFIANCE",
+              "genre": "sandbox",
+              "activeSceneId": "main",
+              "startupSceneId": "main",
+              "scenes": [],
+              "animatorControllers": [],
+              "nativeAnimationAssets": [],
+              "variables": [],
+              "functions": [],
+              "scripts": [],
+              "runtimeBackend": "web",
+              "physics3d": "rapier",
+              "physics2d": "rapier",
+              "uiSkin": "kenney-blue",
+              "lighting": null
+            }
+          },
+          "3d": {
+            "entities": [],
+            "selected": [],
+            "nextId": 1,
+            "camera": {
+              "x": 0,
+              "y": 0,
+              "zoom": 1
+            },
+            "game": {
+              "version": 1,
+              "id": "iron-defiance",
+              "title": "IRON DEFIANCE",
+              "genre": "rts",
+              "activeSceneId": "cendre-01",
+              "startupSceneId": "cendre-01",
+              "scenes": [
+                {
+                  "id": "cendre-01",
+                  "name": "CENDRE-01",
+                  "entities": [],
+                  "camera": {
+                    "x": 0,
+                    "y": 0,
+                    "zoom": 1
+                  }
+                }
+              ],
+              "animatorControllers": [],
+              "nativeAnimationAssets": [],
+              "variables": [],
+              "functions": [],
+              "scripts": [],
+              "runtimeBackend": "web",
+              "physics3d": "rapier",
+              "physics2d": "rapier",
+              "uiSkin": "kenney-blue",
+              "lighting": null
+            }
+          }
+        },
+        "entities": [],
+        "camera": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        },
+        "name": "IRON DEFIANCE",
+        "type": "3d",
+        "accent": "#48cba9",
+        "assetPack": "starter",
+        "genre": "rts"
+      }
+    }
+  ],
+  "importedModels": []
+}
