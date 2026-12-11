@@ -11,23 +11,23 @@
   },
   {
     "id": "warlike-racing",
-    "title": "WarLike Racing",
+    "title": "Velocity Circuit",
     "genre": "racing",
     "genreLabel": "Course automobile",
-    "summary": "Pilotage, circuits et compétitions automobiles.",
+    "summary": "Pilotage, circuits, maîtrise des véhicules et compétitions automobiles.",
     "status": "development",
     "theme": "racing",
-    "symbol": "WR"
+    "symbol": "VC"
   },
   {
     "id": "horror-paranormal",
-    "title": "Horror Paranormal",
+    "title": "The Unseen",
     "genre": "horror",
     "genreLabel": "Survival Horror",
-    "summary": "Exploration, énigmes et phénomènes paranormaux.",
+    "summary": "Survie, exploration, énigmes et phénomènes paranormaux dans un univers inquiétant.",
     "status": "development",
     "theme": "horror",
-    "symbol": "HP"
+    "symbol": "TU"
   },
   {
     "id": "iron-defiance",
@@ -38,5 +38,25 @@
     "status": "development",
     "theme": "iron",
     "symbol": "ID"
+  },
+  {
+    "id": "the-eight-fragments",
+    "title": "The Eight Fragments",
+    "genre": "rpg",
+    "genreLabel": "Action RPG · Fantastique spirituel",
+    "summary": "Invocation, compagnons évolutifs et pouvoirs surnaturels dans des royaumes spirituels.",
+    "status": "concept",
+    "theme": "spirit",
+    "symbol": "EF"
+  },
+  {
+    "id": "rise-of-empires",
+    "title": "Rise of Empires",
+    "genre": "strategy",
+    "genreLabel": "Action-stratégie · Antiquité",
+    "summary": "Commandement de légions, recrutement, formations et conquêtes au fil de campagnes antiques.",
+    "status": "concept",
+    "theme": "empire",
+    "symbol": "RE"
   }
 ]
