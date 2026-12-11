@@ -1,15 +1,19 @@
-# WarLike Gaming
+# WarLike Gaming — deux espaces distincts
 
-WG.01 — Fondation du site officiel du studio. Site statique en français, sans dépendance d'exécution ni comptes fictifs.
+## Gaming Public
+Site statique, catalogue public et fiches individuelles générées à partir de `data/games.json`. Node.js 22+, `npm test` puis `npm run build`. Pages : branche main, commande npm run build, sortie dist. Aucun téléchargement, achat ou lancement n'est annoncé tant qu'une vraie version n'existe pas. Les quatre entrées historiques restent inchangées en attente de validation de la publication.
 
-## Développement
-Node.js 22 ou supérieur. Exécuter `npm test` puis `npm run build`. Pour prévisualiser : `python -m http.server 8080 --directory dist`.
+## Game Design privé (GD.01)
+Le dossier `design/` est un Worker indépendant, **jamais copié dans dist**. Il héberge les fiches modifiables des projets Engine, recherche, filtres, statuts, import/export JSON et CRUD persistant. Les données réelles sont importées ou créées après authentification ; ne jamais commiter les fiches privées dans ce dépôt public. L'import ajoute de nouvelles fiches, il ne remplace pas celles qui existent. Aucune publication automatique vers Gaming Public.
 
-## Cloudflare Pages
-Connecter le dépôt à un projet Pages nommé warlike-gaming (nom sous réserve de disponibilité). Branche de production : main. Commande de build : npm run build. Répertoire de sortie : dist. Aucun secret ni binding requis pour WG.01. Le fichier public/_headers est copié dans dist. Le déploiement n'est pas effectué par cette PR.
+### Authentification et déploiement
+Utiliser exclusivement le compte administrateur WarLike Server existant (rôle owner). URL privée prévue : https://warlike-server.pages.dev/game-design/ . Le Server valide sa session native et le rôle sur chaque requête, puis transmet la requête via une liaison de service interne. Aucun mot de passe propre à Game Design, aucun token transmis au navigateur.
 
-## Périmètre
-Accueil, présentation du studio, navigation interne, responsive, page 404, en-têtes HTTP et CI. Le catalogue officiel (WG.02), les fiches jeux (WG.03), les comptes, le commerce et les services réseau ne sont pas encore implémentés. Aucun jeu n'est annoncé comme disponible.
+Le compte D1 a atteint son quota : cette version utilise une Durable Object SQLite par espace de conception interne. Déployer un Worker neuf `warlike-game-design` via l'API Workers (ou l'outil Cloudflare cf). Point d'entrée `design/worker.mjs`, modules `domain.mjs` et `ui.mjs` dans le même répertoire virtuel. Liaison Durable Object `DESIGN_DB` vers classe `DesignCatalog` du même Worker, migration initiale `new_tag: v1`, `new_sqlite_classes: ["DesignCatalog"]`. Ne pas réappliquer cette migration lors des mises à jour. Désactiver workers.dev et les URLs de preview. Le handler HTTP par défaut répond 404 ; seule la classe nommée `GameDesignGateway` est utilisable par une liaison de service authentifiée.
 
-## WG.02 — Catalogue
-Les projets sont définis dans data/games.json. Le build génère dist/games/index.html avec validation des métadonnées et échappement HTML. Recherche et filtre de genre fonctionnent localement, sans compte. Les quatre projets sont présentés comme en développement ; visuels provisoires et aucune distribution active. Fiches individuelles prévues en WG.03.
+Le Worker Server doit avoir une liaison `GAME_DESIGN` vers `warlike-game-design`, entrypoint `GameDesignGateway`. Le proxy Server conserve l'origine canonique, supprime le préfixe /game-design des chemins transmis, ne transmet ni cookie ni Authorization, et applique ses contrôles natifs. L'interface et les requêtes navigateur utilisent le préfixe /game-design. Pas de modification des bases D1 existantes. Contrôles d'origine sur les écritures, pas de CORS, révisions pour prévenir l'écrasement concurrent, aucun cache privé. Sauvegarder via export JSON.
+
+### Suite
+GD.02 : import contrôlé des métadonnées Engine, historique des révisions et restauration. GD.03 : bibliothèque de mécaniques et références d'assets. WG.04 : publication explicite d'une fiche publique approuvée. WG.05 : distribution réelle des builds.
+
+Tests Node : validation des fiches, import, isolation des données publiques. Le déploiement et les tests d'intégration sur un véritable Durable Object restent à effectuer.
