@@ -17,14 +17,9 @@ export function validateGame(input){
  return data;
 }
 export function validRevision(value){return Number.isSafeInteger(value)&&value>=1;}
-export const initialGames=[
- {id:'iron-defiance',title:'Iron Defiance',status:'prototype',genre:'RTS tactique',perspective:'3D',universe:'Guerre moderne',synopsis:'Projet de stratégie tactique et de contrôle direct.',gameplay:'Commandement d’unités, factions, escouades, qualifications des équipages, transport, récupération et logistique.',notes:'Prototype identifié dans les échanges. Les fonctionnalités décrites sont des objectifs de conception, pas une certification du jeu.'},
- {id:'the-eight-fragments',title:'The Eight Fragments',status:'concept',genre:'Action-RPG / invocation',universe:'Fantastique spirituel',gameplay:'Invocation, compagnons évolutifs, pouvoirs surnaturels.',notes:'Concept retenu pour exploration. Créer une identité originale ; personnages et lore à définir.'},
- {id:'rise-of-empires',title:'Rise of Empires',status:'concept',genre:'Action-stratégie / RPG',universe:'Antiquité',gameplay:'Général, légions, formations, recrutement, conquêtes et campagnes.',references:'Blood of Rome : principe de commandement collectif, sans copie.',notes:'Concept retenu ; civilisations, époque exacte et règles à valider.'},
- {id:'the-unseen',title:'The Unseen',status:'a-confirmer',genre:'Survival Horror',universe:'Paranormal',notes:'Univers évoqué. Fiche à confirmer ; aucun état de production déduit.'},
- {id:'last-bastion',title:'Last Bastion',status:'a-confirmer',notes:'Titre évoqué. Genre, gameplay et projet Engine à confirmer.'},
- {id:'after-the-fall',title:'After the Fall',status:'a-confirmer',genre:'Survie / exploration',universe:'Post-apocalyptique',notes:'Orientation proposée ; projet Engine à confirmer.'},
- {id:'red',title:'Red',status:'a-confirmer',notes:'Titre évoqué ; univers et gameplay à définir.'},
- {id:'slime-quest',title:'Slime Quest',status:'a-confirmer',genre:'Action-RPG / évolution',universe:'Fantasy / isekai',notes:'Concept évoqué ; ne pas assimiler automatiquement à Slime Adventure du catalogue public.'}
-];
-export const seedGames=initialGames.map(({id,...g})=>({id,...validateGame(g)}));
+// Actual design records are inserted by an authenticated administrator, never built into a public repo.
+export function validateImport(input){
+ const list=Array.isArray(input)?input:input?.games;
+ if(!Array.isArray(list)||list.length<1||list.length>100)throw Error('Import : 1 à 100 fiches requises.');
+ return list.map(validateGame);
+}
