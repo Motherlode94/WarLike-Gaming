@@ -28,3 +28,6 @@ export function validateImport(input){
 export const sections=[['Identité',['title','genre','perspective','universe','synopsis','engineProject','references']],['Gameplay',['gameplay','loop','modes','progression','characters','worlds']],['Commandes & caméra',['controls','camera','uiHud']],['Comportements',['behaviors','saveRules']],['Scripts & moteur',['scripts','scriptContracts','dependencies']],['Assets & audio',['assets','animations','audio']],['Production & validation',['roadmap','acceptance','notes']]];
 // Initial records arrive from deployment-only configuration, never the public build.
 export function readInitialCatalog(env){const records=[];const ids=new Set();for(let i=1;i<=12;i++){const raw=env['DESIGN_SEED_'+i];if(raw==null||raw==='')continue;const row=JSON.parse(raw);if(!row||typeof row.id!=='string'||!/^starter-[a-z0-9-]{1,80}$/.test(row.id)||ids.has(row.id))throw Error('Initial catalog ID invalid');ids.add(row.id);records.push({id:row.id,data:validateGame(row)});}return records;}
+
+// One-time rename of the initial racing record; preserve all authored fields.
+export function renameRacingStarter(record){return record?.id==='starter-velocity-circuit'&&record.data?.title==='Velocity Circuit'?{...record,data:{...record.data,title:'Overtake'}}:record;}

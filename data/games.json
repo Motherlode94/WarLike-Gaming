@@ -11,13 +11,13 @@
   },
   {
     "id": "warlike-racing",
-    "title": "Velocity Circuit",
+    "title": "Overtake",
     "genre": "racing",
     "genreLabel": "Course automobile",
     "summary": "Pilotage, circuits, maîtrise des véhicules et compétitions automobiles.",
     "status": "development",
     "theme": "racing",
-    "symbol": "VC"
+    "symbol": "OT"
   },
   {
     "id": "horror-paranormal",
