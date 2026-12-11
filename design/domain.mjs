@@ -6,6 +6,7 @@ export const fields=[
  ['modes','Modes de jeu',4000],['characters','Personnages / factions / créatures',10000],['worlds','Mondes / biomes / niveaux',8000],
  ['progression','Progression / compétences / économie',8000],['assets','Assets 2D / 2.5D / 3D',10000],['animations','Animations',8000],
  ['scripts','Scripts et systèmes',10000],['dependencies','Besoins WarLike Engine',8000],['roadmap','Roadmap et critères de validation',12000],
+ ['controls','Commandes et touches (clavier, souris, manette)',10000],['camera','Caméra et perspectives',6000],['behaviors','Comportements attendus et règles de simulation',16000],['scriptContracts','Contrats des scripts (responsabilité, entrées, sorties, événements)',16000],['uiHud','Interface / HUD et feedback',8000],['audio','Audio et musique',6000],['acceptance','Scénarios de test et résultats attendus',12000],['saveRules','Sauvegarde et persistance',6000],
  ['references','Références de gameplay',4000],['engineProject','Lien ou identifiant du projet Engine',2000],['notes','Notes et décisions',8000]
 ];
 export function validateGame(input){
@@ -23,3 +24,7 @@ export function validateImport(input){
  if(!Array.isArray(list)||list.length<1||list.length>100)throw Error('Import : 1 à 100 fiches requises.');
  return list.map(validateGame);
 }
+
+export const sections=[['Identité',['title','genre','perspective','universe','synopsis','engineProject','references']],['Gameplay',['gameplay','loop','modes','progression','characters','worlds']],['Commandes & caméra',['controls','camera','uiHud']],['Comportements',['behaviors','saveRules']],['Scripts & moteur',['scripts','scriptContracts','dependencies']],['Assets & audio',['assets','animations','audio']],['Production & validation',['roadmap','acceptance','notes']]];
+// Initial records arrive from deployment-only configuration, never the public build.
+export function readInitialCatalog(env){const records=[];const ids=new Set();for(let i=1;i<=12;i++){const raw=env['DESIGN_SEED_'+i];if(raw==null||raw==='')continue;const row=JSON.parse(raw);if(!row||typeof row.id!=='string'||!/^starter-[a-z0-9-]{1,80}$/.test(row.id)||ids.has(row.id))throw Error('Initial catalog ID invalid');ids.add(row.id);records.push({id:row.id,data:validateGame(row)});}return records;}

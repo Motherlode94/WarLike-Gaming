@@ -1,5 +1,5 @@
 import {DurableObject,WorkerEntrypoint} from 'cloudflare:workers';
-import {validateGame,validRevision,validateImport} from './domain.mjs';
+import {validateGame,validRevision,validateImport,readInitialCatalog} from './domain.mjs';
 import {html,css,js} from './ui.mjs';
 
 const headers={'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",'Permissions-Policy':'camera=(), microphone=(), geolocation=()'};
@@ -13,7 +13,7 @@ async function bodyOf(request){
 }
 const unpack=row=>({...JSON.parse(row.data),id:row.id,revision:row.revision,updatedAt:row.updated_at});
 export class DesignCatalog extends DurableObject {
- constructor(ctx,env){super(ctx,env);this.sql=ctx.storage.sql;ctx.blockConcurrencyWhile(async()=>{this.sql.exec('CREATE TABLE IF NOT EXISTS games (id TEXT PRIMARY KEY, data TEXT NOT NULL, revision INTEGER NOT NULL, updated_at TEXT NOT NULL)');});}
+ constructor(ctx,env){super(ctx,env);this.sql=ctx.storage.sql;ctx.blockConcurrencyWhile(async()=>{ctx.storage.transactionSync(()=>{this.sql.exec('CREATE TABLE IF NOT EXISTS games (id TEXT PRIMARY KEY, data TEXT NOT NULL, revision INTEGER NOT NULL, updated_at TEXT NOT NULL)');this.sql.exec('CREATE TABLE IF NOT EXISTS design_meta (key TEXT PRIMARY KEY)');if(!this.sql.exec("SELECT key FROM design_meta WHERE key='initial-catalog-v2'").toArray().length){const seed=readInitialCatalog(env);if(seed.length){const titles=new Set(this.sql.exec('SELECT data FROM games').toArray().map(row=>JSON.parse(row.data).title.trim().toLowerCase()));for(const {id,data} of seed){const title=data.title.trim().toLowerCase();if(titles.has(title))continue;this.sql.exec('INSERT OR IGNORE INTO games VALUES (?, ?, 1, ?)',id,JSON.stringify(data),new Date().toISOString());titles.add(title);}this.sql.exec("INSERT INTO design_meta VALUES ('initial-catalog-v2')");}}});});}
  importGames(input){const games=validateImport(input);return this.ctx.storage.transactionSync(()=>{for(const data of games)this.create(data);return {created:games.length};});}
  list(){return this.sql.exec('SELECT * FROM games ORDER BY updated_at DESC,id').toArray().map(unpack);}
  create(input){const data=validateGame(input),id=crypto.randomUUID(),now=new Date().toISOString();return unpack(this.sql.exec('INSERT INTO games VALUES (?, ?, 1, ?) RETURNING *',id,JSON.stringify(data),now).one());}
