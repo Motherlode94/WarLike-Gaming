@@ -17,3 +17,5 @@ Le Worker Server doit avoir une liaison `GAME_DESIGN` vers `warlike-game-design`
 GD.02 : import contrôlé des métadonnées Engine, historique des révisions et restauration. GD.03 : bibliothèque de mécaniques et références d'assets. WG.04 : publication explicite d'une fiche publique approuvée. WG.05 : distribution réelle des builds.
 
 Tests Node : validation des fiches, import, isolation des données publiques. Le déploiement et les tests d'intégration sur un véritable Durable Object restent à effectuer.
+
+Les règles du dépôt sont dans `AGENTS.md`.
