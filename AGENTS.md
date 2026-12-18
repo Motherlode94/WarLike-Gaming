@@ -23,7 +23,7 @@ npm run build
 ## Autorisations
 
 - Travail sur branche dédiée ; cinq pull requests ouvertes au plus (WL-PR-005).
-- Ouvrir une PR, fusionner, modifier `main`, déployer ou toucher à Cloudflare : autorisation explicite du propriétaire (WL-PR-006).
+- Ouvrir une PR, fusionner, modifier `main`, déployer un Worker ou toucher à Cloudflare : autorisation explicite du propriétaire (WL-PR-006).
 
 ## Règles communes
 
