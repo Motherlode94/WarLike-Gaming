@@ -1,5 +1,12 @@
 # Historique
 
+## 0.10.1 - RETRO.03c
+
+- SNES : en-tête copieur de 512 octets accepté et retiré avant le moteur.
+- SNES : tailles non puissances de deux (multiples de 32 Kio) avec somme de contrôle sur la ROM répétée comme sur le bus.
+- Somme de contrôle fausse en avertissement ; messages précis pour PAL, coprocesseurs, ExHiROM et ROM incomplète.
+- Tests : ROM originale avec en-tête copieur et ROM de 96 Kio exécutées par le moteur.
+
 ## 0.10.0 - RETRO.SAVE.01
 
 - SRAM et RTC persistantes pour les cartouches Game Boy avec pile ; clés par SHA-256, aucune ROM stockée.

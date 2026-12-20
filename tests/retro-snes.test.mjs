@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto';
 import {snesFixture,setSnesChecksum,snesToneFixture,snesToneProgram,snesMappedFixture} from './fixtures/snes-rom.mjs';
 import {createSnesCore} from '../public/retro/snes-core-host.mjs';
 import {createSnesAdapter} from '../public/retro/snes-adapter.mjs';
-import {validateSnes,SNES_WIDTH,SNES_HEIGHT,SNES_AUDIO_RATE,SNES_MAX_AUDIO_FLOATS} from '../public/retro/snes-format.mjs';
+import {validateSnes,normalizeSnes,snesChecksum,SNES_WIDTH,SNES_HEIGHT,SNES_AUDIO_RATE,SNES_MAX_AUDIO_FLOATS} from '../public/retro/snes-format.mjs';
 import {SnesApu} from '../public/retro/snes-apu.mjs';
 import {RuntimeManager} from '../public/retro/manager.mjs';
 const pixel=buffer=>Array.from(new Uint8Array(buffer,4*(240*512+256),4));
@@ -16,8 +16,27 @@ test('SNES rejects unsupported formats, headers, sizes, checksum and reset vecto
   for(const [offset,value] of [[0x7fd5,0x22],[0x7fd5,0x31],[0x7fd6,0x03],[0x7fd8,1],[0x7fd9,2],[0x7fd7,6],[0x7ffd,0x70]]){
     const b=snesFixture();b[offset]=value;assert.throws(()=>validateSnes(setSnesChecksum(b)));
   }
-  const b=snesFixture();b[0]^=1;assert.throws(()=>validateSnes(b),/contrôle/);
+  const b=snesFixture();b[0]^=1;assert.match(validateSnes(b).warnings.join(),/contrôle/,'a wrong checksum is reported, not fatal');
   for(const len of [0,32767,32768+512,3*32768,8*1024*1024])assert.throws(()=>validateSnes(new Uint8Array(len)));
+});
+// Mirrored checksum for a ROM whose size is not a power of two.
+const withChecksum=b=>{b.fill(0,0x7fdc,0x7fe0);const {sum}=snesChecksum(b),total=(sum+0x1fe)&0xffff,inv=total^0xffff;b.set([inv&255,inv>>8,total&255,total>>8],0x7fdc);return b;};
+test('SNES accepts copier headers and non power-of-two sizes, and explains every refusal',()=>{
+  const plain=snesFixture(),copier=new Uint8Array(512+plain.length);copier.set(plain,512);
+  const d=validateSnes(copier);assert.equal(d.copierHeader,true);assert.equal(d.romBytes,32768);assert.match(d.warnings.join(),/copieur/);
+  assert.deepEqual(normalizeSnes(copier).bytes,plain);
+  const odd=new Uint8Array(3*32768);odd.set(plain);odd[0x7fd7]=7;withChecksum(odd);// 96 KiB data, 128 KiB declared
+  const o=validateSnes(odd);assert.equal(o.romBytes,98304);assert.deepEqual(o.warnings,[]);
+  assert.throws(()=>validateSnes(new Uint8Array(32768+100)),/ni ROM brute/);
+  assert.throws(()=>validateSnes(new Uint8Array(8*1024*1024)),/ExHiROM/);
+  for(const [offset,value,re] of [[0x7fd9,2,/PAL/],[0x7fd9,9,/PAL/],[0x7fd6,0x03,/coprocesseur/],[0x7fd5,0x23,/SA-1/],[0x7fd7,7,/incomplète/]]){
+    const b=snesFixture();b[offset]=value;assert.throws(()=>validateSnes(setSnesChecksum(b)),re);
+  }
+});
+test('the SNES core runs a ROM with a copier header and a 96 KiB mirrored ROM',()=>{
+  const plain=snesFixture(),copier=new Uint8Array(512+plain.length);copier.set(plain,512);
+  const odd=new Uint8Array(3*32768);odd.set(plain);odd[0x7fd7]=7;withChecksum(odd);
+  for(const rom of [copier,odd]){const engine=createSnesCore(rom);let px;for(let i=0;i<4;i++)px=engine.frame();assert.deepEqual(pixel(px),red);}
 });
 test('original 65C816 ROM produces a real PPU image and reacts to SNES joypad B',()=>{
   const engine=createSnesCore(snesFixture());
