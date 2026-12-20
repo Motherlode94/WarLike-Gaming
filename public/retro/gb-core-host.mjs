@@ -8,7 +8,7 @@ export function createGbCore(bytes,{now}={}){
   for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));
   const core=new GameBoyCore(null,binary);
   // No DOM canvas, resize library, storage or BIOS. Native core framebuffer is copied out.
-  core.initMemory();core.ROMLoad();core.initSound();configureGbCartridge(core,details,{now});
+  core.initMemory();core.ROMLoad();core.initSound();const cartridge=configureGbCartridge(core,details,{now});
   if(Math.round(core.clocksPerSecond/core.audioResamplerFirstPassFactor)!==GB_AUDIO_RATE)throw Error('Fréquence PCM inattendue.');
   const pcm=attachGbPcm(core);
   if(core.usedBootROM||core.usedGBCBootROM||core.GBBOOTROM.length||core.GBCBOOTROM.length)throw Error('BIOS interdit.');
@@ -17,7 +17,7 @@ export function createGbCore(bytes,{now}={}){
   core.requestDraw=()=>{core.drewFrame=false;};
   core.stopEmulator=1;
   return {
-    details,core,
+    details,core,save:cartridge,
     frame(){
       pcm.begin();core.run();
       if(core.stopEmulator!==1)throw Error('Exécution Game Boy interrompue.');

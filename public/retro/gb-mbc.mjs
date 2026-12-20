@@ -1,5 +1,5 @@
 // WarLike cartridge bus adapters. All state belongs to this single local core.
-import {createGbRtc} from "./gb-rtc.mjs";
+import {createGbRtc,validateRtcState} from "./gb-rtc.mjs";
 export function configureGbCartridge(core,details,{now}={}){
   const ram=new Uint8Array(details.ramBytes),rom=core.ROM,romBanks=rom.length/0x4000;
   core.MBCRam=ram;core.numRAMBanks=details.ramBytes/8192;
@@ -57,4 +57,17 @@ export function configureGbCartridge(core,details,{now}={}){
     if(mbc2||mbc3||mbc5)for(let i=0;i<0x8000;i++)core.memoryWriter[i]=cartWrite;
   };
   core.memoryReadJumpCompile();core.memoryWriteJumpCompile();
+  return {
+    snapshot(){
+      if(!details.battery)throw Error('Cartouche sans pile.');
+      return {ram:ram.slice(),rtc:rtc?.snapshot()??null};
+    },
+    restore(state,elapsed){
+      if(!details.battery||!(state?.ram instanceof Uint8Array)||state.ram.length!==ram.length||
+         (Boolean(rtc)!==Boolean(state.rtc))||(!rtc&&state.rtc!==null)||
+         (mbc2&&state.ram.some(v=>v>15)))throw Error('Sauvegarde incompatible avec la cartouche.');
+      if(rtc){validateRtcState(state.rtc);rtc.restore(state.rtc,elapsed);}
+      ram.set(state.ram);
+    }
+  };
 }

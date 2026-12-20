@@ -1,9 +1,10 @@
+import {MAX_SAVE_BYTES} from './gb-save.mjs';
 import { SYSTEMS, findSystem, inspectLocalFile } from './systems.mjs';
 const methods = ['start','pause','resume','step','stop','dispose'];
 const currentStates = new Set(['running','paused']);
 export class RuntimeManager {
-  #adapters = new Map(); #file = null; #runtime = null; #busy = false; #listeners = new Set();
-  #state = { phase:'idle', systemId:'diagnostic', file:null, error:null };
+  #adapters = new Map(); #file = null; #backup = null; #runtime = null; #busy = false; #listeners = new Set();
+  #state = { phase:'idle', systemId:'diagnostic', file:null, error:null, backup:false, save:null };
   register(adapter) {
     if (!adapter || !findSystem(adapter.systemId) || typeof adapter.create !== 'function') throw new TypeError('Adaptateur invalide.');
     if (this.#adapters.has(adapter.systemId)) throw new Error('Adaptateur déjà enregistré.');
@@ -21,20 +22,34 @@ export class RuntimeManager {
   selectSystem(systemId) {
     this.#available();
     if (!findSystem(systemId)) throw new Error('Système inconnu.');
-    this.#set({systemId,error:null,phase:'idle'});
+    this.#backup=null;this.#set({systemId,error:null,phase:'idle',backup:false,save:null});
   }
   async stageFile(file) {
     this.#available(); this.#busy=true; this.#emit();
     try {
       const metadata = await inspectLocalFile(file);
-      this.#file=file;
-      this.#set({file:metadata,systemId:metadata.candidates.length===1 ? metadata.candidates[0] : this.#state.systemId,error:null});
+      this.#file=file;this.#backup=null;
+      this.#set({file:metadata,backup:false,save:null,systemId:metadata.candidates.length===1 ? metadata.candidates[0] : this.#state.systemId,error:null});
       return metadata;
     } catch (error) {
       this.#set({error:error.message}); throw error;
     } finally { this.#busy=false; this.#emit(); }
   }
-  clearFile() { this.#available(); this.#file=null; this.#set({file:null,error:null}); }
+  clearFile() { this.#available(); this.#file=null; this.#backup=null; this.#set({file:null,error:null,backup:false,save:null}); }
+  async stageBackup(file){
+    this.#available();
+    if(this.#state.systemId!=='gb'||!this.#state.file?.candidates.includes('gb'))throw Error('Choisis d’abord une ROM Game Boy.');
+    if(!file||file.size<1||file.size>MAX_SAVE_BYTES)throw Error('Fichier de sauvegarde invalide (220 Kio maximum).');
+    this.#busy=true;this.#emit();
+    try{this.#backup=await file.text();this.#set({backup:true,error:null});}
+    finally{this.#busy=false;this.#emit();}
+  }
+  clearBackup(){this.#available();this.#backup=null;this.#set({backup:false,error:null});}
+  async saveNow(){
+    if(!this.#runtime?.saveNow)throw Error('Sauvegarde indisponible pour cette cartouche.');
+    let result;await this.#operate(['running','paused'],this.#state.phase,async()=>{result=await this.#runtime.saveNow();},false);
+    return result;
+  }
   async #operate(allowed, next, action, cleanup = false) {
     if (this.#busy || !allowed.includes(this.#state.phase)) throw new Error('Action indisponible dans cet état.');
     this.#busy=true; this.#set({error:null});
@@ -58,10 +73,11 @@ export class RuntimeManager {
         if(this.#runtime!==runtime||this.#busy||!currentStates.has(this.#state.phase))return;
         this.#operate(['running','paused'],'error',()=>{throw error;},true).catch(()=>{});
       };
-      runtime=await adapter.create({surface,file:id==='diagnostic'?null:this.#file,metadata:id==='diagnostic'?null:this.#state.file,onFault});
+      this.#set({save:null});
+      runtime=await adapter.create({surface,backup:this.#backup,onSaveStatus:save=>this.#set({save}),file:id==='diagnostic'?null:this.#file,metadata:id==='diagnostic'?null:this.#state.file,onFault});
       this.#runtime=runtime;
       if (!runtime || methods.some(m=>typeof runtime[m]!=='function')) throw new Error('Contrat de moteur incomplet.');
-      await runtime.start();
+      await runtime.start();this.#backup=null;this.#set({backup:false});
     },true);
   }
   pause() { return this.#operate(['running'],'paused',()=>this.#runtime.pause(),true); }
