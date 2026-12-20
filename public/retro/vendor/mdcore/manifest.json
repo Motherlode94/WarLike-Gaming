@@ -1,0 +1,23 @@
+{
+  "name": "mdcore",
+  "version": "0.1.0",
+  "upstream": "https://github.com/andrewnakas/mdcore",
+  "upstreamCommit": "3db92517338179ea7797af1559255ccecaffb237",
+  "license": "MIT",
+  "upstreamWasmGitBlob": "b7439a02be8e491acd2ada339b3fa53a41b0cf3e",
+  "upstreamWasmSha256": "cb10fe9d96486800295877f4e3543f8ccb551d9e56d1b222fe9f608015621335",
+  "compiler": "Binaryen wasm2js 132.0.0 (Apache-2.0)",
+  "translationArgs": [
+    "-O3"
+  ],
+  "generatedUnwrappedSha256": "d44a3ec436a68656e33c42e02d5c368644b7446a73723475264bc69e4d186166",
+  "modifications": [
+    "Translate the pinned upstream binary to pure JavaScript at build time; do not ship the WASM or its web player.",
+    "Wrap generated code and private data segment initializers in a factory; independent memory per instance. Replace terminal singleton exports with factory return. No core algorithm changes."
+  ],
+  "sha256": {
+    "core.mjs": "bdb2e478e2da01e3e8db201391cb8c55d786c1d34b9f3feaa3ddf0b3aae52668",
+    "LICENSE": "cae99651ba8db70adf36a3b911178930ce379757b18fc5dfb278cca8e81c4869",
+    "LICENSE.binaryen": "c5accbbd8546e94c34aed24afe689a617627d18eed5a6c48277e48db57c23851"
+  }
+}
