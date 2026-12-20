@@ -8,7 +8,7 @@ import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
 import {snesFixture,snesToneFixture} from '../tests/fixtures/snes-rom.mjs';
 import {gbSaveFixture} from '../tests/fixtures/gb-save-rom.mjs';
-import {mdFixture} from '../tests/fixtures/md-rom.mjs';
+import {mdFixture,mdSramFixture,mdPadFixture,toSmd} from '../tests/fixtures/md-rom.mjs';
 const require=createRequire(import.meta.url);
 let chromium;
 try{({chromium}=require('playwright'));}catch{throw Error('Playwright manquant : voir README (certification navigateur facultative).');}
@@ -73,6 +73,7 @@ try{
   await checkSession('tone.sfc',Buffer.from(snesToneFixture()),'snes',512,480,true);
   await checkSession('ntsc.bin',Buffer.from(mdFixture({region:'U'})),'megadrive',640,480,true);
   await checkSession('pal.md',Buffer.from(mdFixture({region:'E'})),'megadrive',640,480,true);
+  await checkSession('interleaved.smd',Buffer.from(toSmd(mdFixture())),'megadrive',640,480,true);
   // Actual browser storage and worker restart, not a mock of the save layer.
   const battery=Buffer.from(gbSaveFixture()),romFile={name:'battery.gbc',buffer:battery,mimeType:'application/octet-stream'};
   const stageBattery=async p=>{
@@ -115,7 +116,59 @@ try{
   await page.locator('#stop').click();await page.waitForFunction(()=>document.querySelector('#phase').textContent==='Prêt');
   const imported=JSON.parse(await record());assert.equal(atob(imported.ram).charCodeAt(0),0x35);assert.equal(atob(imported.ram).charCodeAt(1),0x35);
   console.log('PASS SRAM/RTC : sauvegarde automatique, verrou multi-onglet, restauration après rechargement, export et import réels.');
+  // RETRO.04b — Mega Drive: SRAM saved and restored after a reload, export/import, PAL/NTSC, 3/6-button pads, Gamepad API.
+  const centre=p=>p.evaluate(()=>{const c=document.querySelector('#screen');return Array.from(c.getContext('2d').getImageData(Math.floor(c.width/2),Math.floor(c.height/2),1,1).data);});
+  const waitColour=(p,channel)=>p.waitForFunction(ch=>{const c=document.querySelector('#screen');const d=c.getContext('2d').getImageData(Math.floor(c.width/2),Math.floor(c.height/2),1,1).data;return d[ch]>200&&[0,1,2].filter(i=>i!==ch).every(i=>d[i]<60);},channel);
+  const startMd=async(p,name,bytes)=>{
+    await p.locator('#file').setInputFiles({name,buffer:Buffer.from(bytes),mimeType:'application/octet-stream'});
+    await p.waitForFunction(n=>document.querySelector('#file-info').textContent.includes(n),name);
+    await p.locator('#start').click();await p.waitForFunction(()=>Number(document.querySelector('#screen').dataset.frame)>=3);
+  };
+  const stopMd=async p=>{await p.locator('#stop').click();await p.waitForFunction(()=>document.querySelector('#phase').textContent==='Prêt');await p.locator('#clear').click();};
+  const mdRecord=()=>page.evaluate(()=>{const k=Object.keys(localStorage).find(k=>k.startsWith('warlike.retro.md.save.v1:'));return k?JSON.parse(localStorage.getItem(k)):null;});
+  await startMd(page,'sram.md',mdSramFixture());await waitColour(page,0);
+  assert.match(await page.locator('#md-info').textContent(),/SRAM 16 Kio/);assert.equal(await page.locator('#save-controls').isVisible(),true);
+  await page.waitForFunction(()=>{const k=Object.keys(localStorage).find(k=>k.startsWith('warlike.retro.md.save.v1:'));return k&&atob(JSON.parse(localStorage.getItem(k)).sram).charCodeAt(1)===0x5a;},null,{timeout:20000});
+  await stopMd(page);
+  await page.reload();await startMd(page,'sram.md',mdSramFixture());await waitColour(page,2);
+  assert.match(await page.locator('#save-status').textContent(),/Sauvegarde locale chargée/);
+  const mdDownload=page.waitForEvent('download');await page.locator('#save-export').click();
+  const mdFile=await mdDownload;assert.match(mdFile.suggestedFilename(),/^warlike-md-[0-9a-f]{12}\.wlmd\.json$/);
+  const mdExport=JSON.parse(await readFile(await mdFile.path(),'utf8'));assert.equal(mdExport.format,'warlike-md-save');
+  await page.locator('#stop').click();await page.waitForFunction(()=>document.querySelector('#phase').textContent==='Prêt');
+  const blank=Buffer.from(mdExport.sram,'base64');blank.fill(0xff);mdExport.sram=blank.toString('base64');
+  page.once('dialog',dialog=>dialog.accept());await page.locator('#save-import').setInputFiles({name:'blank.wlmd.json',buffer:Buffer.from(JSON.stringify(mdExport)),mimeType:'application/json'});
+  await page.waitForFunction(()=>document.querySelector('#save-status').textContent.includes('prochain démarrage'));
+  await page.locator('#start').click();await page.waitForFunction(()=>Number(document.querySelector('#screen').dataset.frame)>=3);await waitColour(page,0);
+  // The lab rewrites its marker on every boot; its boot counter restarted from the imported blank SRAM (0xFF + 1).
+  await stopMd(page);const afterImport=atob((await mdRecord()).sram);assert.equal(afterImport.charCodeAt(1),0x5a);assert.equal(afterImport.charCodeAt(3),0x00,'the imported save replaced the local one');
+  console.log('PASS Mega Drive SRAM : sauvegarde automatique, restauration après rechargement, export et import réels.');
+  await startMd(page,'Region lab (Europe).md',mdFixture({region:'JUE'}));
+  assert.match(await page.locator('#md-info').textContent(),/Europe \(PAL\) · PAL 50 Hz \(d’après le nom du fichier\)/);
+  await page.locator('#stop').click();await page.waitForFunction(()=>document.querySelector('#phase').textContent==='Prêt');
+  await page.locator('#md-region').selectOption('jp');await page.locator('#start').click();await page.waitForFunction(()=>Number(document.querySelector('#screen').dataset.frame)>=3);
+  assert.match(await page.locator('#md-info').textContent(),/Japon \(NTSC\) · NTSC 60 Hz \(choisie\)/);
+  await stopMd(page);await page.locator('#md-region').selectOption('auto');
+  console.log('PASS Mega Drive PAL/NTSC : détection par en-tête et nom de fichier, choix manuel.');
+  const padPage=await page.context().newPage();
+  padPage.on('pageerror',error=>errors.push(String(error)));padPage.on('request',req=>{if(!req.url().startsWith(base+'/'))external.push(req.url());});
+  await padPage.addInitScript(()=>{
+    window.retroCsp=[];document.addEventListener('securitypolicyviolation',e=>window.retroCsp.push(e.violatedDirective));
+    // A simulated standard controller: the page reads it through the real Gamepad API entry point.
+    window.fakePad={id:'WarLike test pad',index:0,connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+    Object.defineProperty(Navigator.prototype,'getGamepads',{configurable:true,value:()=>[window.fakePad]});
+  });
+  await padPage.goto(base+'/retro/');
+  await startMd(padPage,'pad.md',mdPadFixture());await waitColour(padPage,1);
+  await padPage.evaluate(()=>{window.fakePad.buttons[4].pressed=true;});await waitColour(padPage,2);
+  await padPage.evaluate(()=>{window.fakePad.buttons[4].pressed=false;});await waitColour(padPage,1);
+  await padPage.locator('#stop').click();await padPage.waitForFunction(()=>document.querySelector('#phase').textContent==='Prêt');
+  await padPage.locator('#md-pad1').selectOption('three');await padPage.locator('#start').click();
+  await padPage.waitForFunction(()=>Number(document.querySelector('#screen').dataset.frame)>=3);await waitColour(padPage,0);
+  assert.match(await padPage.locator('#md-info').textContent(),/manettes 3 \/ 6 boutons/);
+  await stopMd(padPage);assert.deepEqual(await padPage.evaluate(()=>window.retroCsp),[],'CSP manette');await padPage.close();
+  console.log('PASS Mega Drive manettes : protocole 6 boutons, bouton X par l’API Gamepad, mode 3 boutons.');
   await page.setViewportSize({width:390,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Débordement mobile');
   assert.deepEqual(await page.evaluate(()=>window.retroCsp),[],'CSP');assert.deepEqual(errors,[],'Erreurs JavaScript');assert.deepEqual(external,[],'Réseau externe');
-  console.log('PASS Chromium : NES, GB, GBC, SNES (dont en-tête copieur) et Mega Drive PAL/NTSC, mobile, CSP et réseau local.');
+  console.log('PASS Chromium : NES, GB, GBC, SNES (dont en-tête copieur) et Mega Drive (PAL/NTSC, .smd, SRAM, manettes), mobile, CSP et réseau local.');
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
