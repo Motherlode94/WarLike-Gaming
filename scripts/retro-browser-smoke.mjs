@@ -6,6 +6,7 @@ import {readFile,stat} from 'node:fs/promises';
 import {resolve,sep,extname} from 'node:path';
 import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
+import {snesFixture} from '../tests/fixtures/snes-rom.mjs';
 const require=createRequire(import.meta.url);
 let chromium;
 try{({chromium}=require('playwright'));}catch{throw Error('Playwright manquant : voir README (certification navigateur facultative).');}
@@ -38,26 +39,32 @@ try{
   await page.goto(base+'/retro/');
   const screen=page.locator('#screen'),phase=page.locator('#phase');
   const currentFrame=async()=>Number(await screen.getAttribute('data-frame'));
-  async function checkSession(name,bytes,system,width,height){
+  async function checkSession(name,bytes,system,width,height,audio=true){
     await page.locator('#file').setInputFiles({name,buffer:bytes,mimeType:'application/octet-stream'});
     await page.waitForFunction(([name,id])=>document.querySelector('#file-info').textContent.includes(name)&&document.querySelector('#system-'+id).getAttribute('aria-pressed')==='true',[name,system]);
     assert.equal(await page.locator('#start').isEnabled(),true);
     await page.locator('#start').click();await page.waitForFunction(()=>Number(document.querySelector('#screen').dataset.frame)>=3);
     assert.deepEqual(await screen.evaluate(c=>[c.width,c.height]),[width,height]);
-    await page.locator('#audio-toggle').click();assert.equal(await page.locator('#audio-toggle').getAttribute('aria-pressed'),'true');
+    if(audio){await page.locator('#audio-toggle').click();assert.equal(await page.locator('#audio-toggle').getAttribute('aria-pressed'),'true');}
+    else{assert.equal(await page.locator('#audio-controls').isVisible(),false);
+      await screen.focus();await page.keyboard.down('KeyZ');
+      await page.waitForFunction(()=>{const c=document.querySelector('#screen');return c.getContext('2d').getImageData(256,240,1,1).data[1]>200;});
+      await page.keyboard.up('KeyZ');
+    }
     await page.locator('#pause').click();await page.waitForFunction(()=>document.querySelector('#phase').textContent==='En pause');
     const frame=await currentFrame();await page.waitForTimeout(100);assert.equal(await currentFrame(),frame);
     await page.locator('#step').click();await page.waitForFunction(n=>Number(document.querySelector('#screen').dataset.frame)===n+1,frame);
     await page.locator('#resume').click();await page.waitForFunction(n=>Number(document.querySelector('#screen').dataset.frame)>n+1,frame);
     await page.locator('#stop').click();await page.waitForFunction(()=>document.querySelector('#phase').textContent==='Prêt');assert.equal(await currentFrame(),0);
-    await page.locator('#audio-toggle').click();assert.equal(await page.locator('#audio-toggle').getAttribute('aria-pressed'),'false');
+    if(audio){await page.locator('#audio-toggle').click();assert.equal(await page.locator('#audio-toggle').getAttribute('aria-pressed'),'false');}
     await page.locator('#clear').click();
-    assert.equal(await phase.textContent(),'Prêt');console.log('PASS '+name+' : démarrage, pause, pas, reprise, arrêt et contrôle audio.');
+    assert.equal(await phase.textContent(),'Prêt');console.log('PASS '+name+' : démarrage, pause, pas, reprise, arrêt'+(audio?' et contrôle audio.':' et entrée clavier.'));
   }
   await checkSession('fixture.nes',nes(),'nes',256,240);
   await checkSession('fixture.gb',gb(0),'gb',160,144);
   await checkSession('fixture.gbc',gb(0x80),'gb',160,144);
+  await checkSession('fixture.sfc',Buffer.from(snesFixture()),'snes',512,480,false);
   await page.setViewportSize({width:390,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Débordement mobile');
   assert.deepEqual(await page.evaluate(()=>window.retroCsp),[],'CSP');assert.deepEqual(errors,[],'Erreurs JavaScript');assert.deepEqual(external,[],'Réseau externe');
-  console.log('PASS Chromium : trois systèmes, mobile, CSP et réseau local.');
+  console.log('PASS Chromium : quatre formats, mobile, CSP et réseau local.');
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
