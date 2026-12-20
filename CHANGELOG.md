@@ -1,5 +1,12 @@
 # Historique
 
+## 0.4.0 - RETRO.02b
+
+- Extension NES aux mappers 0, 1, 2, 3, 4 et 7 avec tests synthétiques de démarrage et commutation.
+- APU JSNES stéréo 48 kHz et lecture Web Audio locale, file bornée, coupure et libération.
+- Test PCM réel par ROM de tonalité originale, lecture simulée et comportement en pause.
+- Tests navigateur/audio physique, jeux commerciaux et sauvegardes non certifiés ; Game Boy/Color dans un lot distinct.
+
 ## 0.3.0 - RETRO.02a
 
 - JSNES 2.0.0 auto-hébergé, sources Apache-2.0 vérifiées et manifeste SHA-256.

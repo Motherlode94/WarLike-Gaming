@@ -1,10 +1,23 @@
 import {RuntimeManager} from './manager.mjs';
 import {createDiagnosticAdapter} from './diagnostic.mjs';
+import {createNesAudio} from './nes-audio.mjs';
 import {createNesAdapter} from './nes-adapter.mjs';
 const $=id=>document.getElementById(id);
 const manager=new RuntimeManager();
 manager.register(createDiagnosticAdapter());
-if(typeof Worker==='function')manager.register(createNesAdapter());
+let audioSink=null,muted=false;
+const audioLabels={inactive:'Son prêt au démarrage',ready:'Audio prêt',muted:'Son coupé',blocked:'Audio bloqué par le navigateur',unavailable:'Audio non disponible'};
+const setAudioStatus=state=>{$('audio-status').textContent=audioLabels[state==='inactive'&&muted?'muted':state]||audioLabels.unavailable;};
+if(typeof Worker==='function')manager.register(createNesAdapter({audioFactory:()=>{
+  audioSink=createNesAudio({muted,onStatus:setAudioStatus});return audioSink;
+}}));
+$('audio-toggle').addEventListener('click',()=>{
+  muted=!muted;audioSink?.setMuted(muted);
+  $('audio-toggle').textContent=muted?'Activer le son':'Couper le son';
+  $('audio-toggle').setAttribute('aria-pressed',String(muted));
+  if(!audioSink)setAudioStatus(muted?'muted':'inactive');
+});
+
 const controls=['start','pause','resume','step','stop','clear'];
 const render=state=>{
   const active=['running','paused'].includes(state.phase);
@@ -16,11 +29,11 @@ const render=state=>{
       const label=document.createElement('strong');label.textContent=s.label;button.append(label,document.createElement('span'));
       button.addEventListener('click',()=>run(()=>manager.selectSystem(s.id)));li.append(button);$('system-list').append(li);
     }
-    button.lastElementChild.textContent=s.installed?(s.id==='diagnostic'?'Diagnostic installé':'Moteur installé · NROM'):s.family+' · Moteur non installé';
+    button.lastElementChild.textContent=s.installed?(s.id==='diagnostic'?'Diagnostic installé':'Moteur installé · 6 mappers'):s.family+' · Moteur non installé';
     button.setAttribute('aria-pressed',String(s.id===state.systemId));button.disabled=state.busy||active;
   }
   $('selected-title').textContent=selected.label;
-  $('selected-detail').textContent=selected.id==='diagnostic'?'Test du gestionnaire, pas un émulateur.':selected.installed?'JSNES 2.0.0 · NROM NTSC · vidéo et clavier, sans audio.':'Aucun moteur installé pour ce système.';
+  $('selected-detail').textContent=selected.id==='diagnostic'?'Test du gestionnaire, pas un émulateur.':selected.installed?'JSNES 2.0.0 · NTSC · vidéo, audio et clavier.':'Aucun moteur installé pour ce système.';
   $('phase').textContent=state.busy?'Opération en cours':({idle:'Prêt',running:'En cours',paused:'En pause',error:'Erreur'})[state.phase];
   $('start').disabled=state.busy||active||!selected.installed||(selected.id!=='diagnostic'&&!state.file?.candidates.includes(selected.id));
   $('pause').disabled=state.busy||state.phase!=='running';
@@ -30,6 +43,7 @@ const render=state=>{
   $('clear').disabled=state.busy||active||!state.file;
   $('file').disabled=state.busy||active;
   $('nes-controls').hidden=selected.id!=='nes'||!selected.installed;
+  $('audio-controls').hidden=selected.id!=='nes'||!selected.installed;
   $('screen').setAttribute('aria-label',selected.id==='diagnostic'?'Écran du diagnostic':'Écran '+selected.label);
   $('screen').classList.toggle('nes-screen',selected.id==='nes'&&active);
   $('file-info').textContent=state.file ? state.file.name+' · '+Math.ceil(state.file.size/1024)+' Kio · '+(state.file.evidence==='header'?'En-tête reconnu':'Extension seulement, format non certifié') : 'Aucun fichier sélectionné.';

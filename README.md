@@ -20,18 +20,29 @@ Tests Node : validation des fiches, import, isolation des données publiques. Le
 
 Les règles du dépôt sont dans `AGENTS.md`.
 
-## WarLike Retro Gaming (RETRO.02a, 0.3.0)
+## WarLike Retro Gaming (RETRO.02b, 0.4.0)
 
 L'espace local `/retro/` exécute les premiers programmes NES localement, sans serveur ni dépendance réseau. Le registre expose les systèmes prévus et leur disponibilité réelle. Le contrat d'adaptateur permet de démarrer, mettre en pause, reprendre, avancer d'une image, arrêter et libérer un runtime. Un diagnostic Canvas 2D original valide ce cycle. Aucune ROM commerciale ni compatibilité avec un jeu commercial n'est certifiée. Les systèmes non installés ne peuvent pas démarrer.
 
-L'importation lit au maximum 64 octets d'en-tête (fichier de 1 Gio maximum) et conserve le fichier seulement dans la session locale, sans réseau ni stockage permanent. NES et N64 ont des signatures reconnues ; pour les autres familles l'extension n'est qu'un indice, pas une validation. Les fichiers inconnus, archives et contradictions détectées sont refusés. RETRO.02a charge les octets d'une ROM NES uniquement dans un Web Worker dédié, après validation supplémentaire.
+L'importation lit au maximum 64 octets d'en-tête (fichier de 1 Gio maximum) et conserve le fichier seulement dans la session locale, sans réseau ni stockage permanent. NES et N64 ont des signatures reconnues ; pour les autres familles l'extension n'est qu'un indice, pas une validation. Les fichiers inconnus, archives et contradictions détectées sont refusés. RETRO.02 charge les octets d'une ROM NES uniquement dans un Web Worker dédié, après validation supplémentaire.
 
-### RETRO.02a — NES / Famicom
+### RETRO.02a–b — NES / Famicom
 
-JSNES 2.0.0, moteur JavaScript Apache-2.0 auto-hébergé, sources amont inchangées sous `public/retro/vendor/jsnes/` (licence, auteurs et manifeste SHA-256). Aucun CDN, WASM, BIOS ou jeu téléchargé. Le Worker reçoit une ROM locale avec un fichier iNES 1.0 strict, NTSC, NROM (mapper 0, PRG 16/32 Kio, CHR 0/8 Kio), sans trainer, 4 Mio maximum et longueur exacte. Les autres mappers, fichiers PAL, NES 2.0 et extensions non certifiées ne sont pas pris en charge dans ce lot.
+JSNES 2.0.0, moteur JavaScript Apache-2.0 auto-hébergé, sources amont inchangées sous `public/retro/vendor/jsnes/` (licence, auteurs et manifeste SHA-256). Aucun CDN, WASM, BIOS ou jeu téléchargé. Le Worker reçoit une ROM locale avec un fichier iNES 1.0 strict, NTSC, sans trainer, 4 Mio maximum et longueur exacte. Les configurations validées par des tests de commutation de banques et de démarrage d'une ROM synthétique sont les suivantes :
 
-Image native 256 × 240, cadence cible 60 images/s selon l'appareil, clavier (flèches, X, Z, Entrée, Maj droite), pause, reprise, pas d'une image, arrêt. Le focus de l'écran capture uniquement les touches affectées ; perte de focus libère les boutons. Un seul calcul d'image à la fois, délai de 2 s imposé par commande, terminaison du Worker en cas d'erreur ou d'arrêt. Le son est désactivé ; les sauvegardes et autres manettes ne sont pas implémentées.
+| Mapper | PRG | CHR |
+| --- | --- | --- |
+| 0 NROM | 16/32 Kio | RAM ou 8 Kio |
+| 1 MMC1 | 16–256 Kio | RAM ou 8–128 Kio |
+| 2 UxROM | 32–256 Kio | RAM |
+| 3 CNROM | 16/32 Kio | 8–32 Kio |
+| 4 MMC3 | 32–512 Kio | 8–256 Kio |
+| 7 AxROM | 32–256 Kio | RAM |
 
-Certification locale : le test Node worker_threads exécute la source JSNES dans le protocole Worker de production, avec une ROM 6502 originale synthétique générée uniquement dans les tests. Le test vérifie les images, le changement de palette par la touche A, les opérations et la libération ; il ne valide pas Chromium ni une ROM commerciale. La CSP n'a pas été modifiée. Note : aucune certification visuelle navigateur dans cet environnement (Chromium indisponible).
+Les tailles non fixes sont des puissances de deux. Les autres mappers, variantes non couvertes, fichiers PAL, NES 2.0 et extensions non certifiées ne sont pas pris en charge. Ces tests ciblés ne certifient pas tous les modes de chaque mapper (notamment IRQ, timings ou RAM batterie), ni la compatibilité des jeux commerciaux.
 
-RETRO.02b : élargir le support NES (audio et mappers) et préparer les moteurs Game Boy / Color séparément. RETRO.03 et suivants : intégrer les autres moteurs ouverts avec les mêmes garanties, par étapes. Le stockage de sauvegardes, les manettes, l'intégration WarLike PC et les outils d'analyse LAB restent à faire. Aucune modification du Worker privé, de la CSP, des déploiements ou de la facturation.
+Image native 256 × 240, cadence cible 60 images/s selon l'appareil, clavier (flèches, X, Z, Entrée, Maj droite), pause, reprise, pas d'une image, arrêt. Le focus de l'écran capture uniquement les touches affectées ; perte de focus libère les boutons. Un seul calcul d'image à la fois, délai de 2 s imposé par commande, terminaison du Worker en cas d'erreur ou d'arrêt. L'APU du moteur produit des échantillons stéréo PCM à 48 kHz transférés avec chaque image. Web Audio les lit avec une file bornée (12 sources, avance nominale maximale 180 ms hors bloc courant), gain fixe 0,45, coupure du son, et nettoyage lors de la pause ou de l'arrêt. L'étape image par image reste silencieuse ; si Web Audio n'est pas disponible ou est bloqué, la vidéo continue. Le son réel sur les haut-parleurs et le mixage en conditions de navigateur ne sont pas certifiés. Les sauvegardes (dont RAM batterie persistante) et les manettes ne sont pas implémentées.
+
+Certification locale : le test Node worker_threads exécute la source JSNES dans le protocole Worker de production, avec une ROM 6502 originale synthétique générée uniquement dans les tests. Les tests vérifient les images, le changement de palette par la touche A, la commutation de banques, le démarrage des six mappers, la génération PCM par une ROM de tonalité originale, la file Web Audio simulée, les opérations et la libération ; ils ne valident pas Chromium ni une ROM commerciale. La CSP n'a pas été modifiée. Note : aucune certification visuelle navigateur dans cet environnement (Chromium indisponible).
+
+RETRO.02c : intégrer les moteurs Game Boy / Color séparément, sous réserve de licence, de sécurité et de certification. RETRO.03 et suivants : intégrer les autres moteurs ouverts avec les mêmes garanties, par étapes. Le stockage de sauvegardes, les manettes, l'intégration WarLike PC et les outils d'analyse LAB restent à faire. Aucune modification du Worker privé, de la CSP, des déploiements ou de la facturation.

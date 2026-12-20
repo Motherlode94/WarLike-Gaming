@@ -1,17 +1,23 @@
+import {createNesAudio} from './nes-audio.mjs';
 import {validateNes,MAX_NES_BYTES,NES_WIDTH,NES_HEIGHT} from './nes-format.mjs';
 const BUTTONS=Object.freeze({KeyX:0,KeyZ:1,ShiftRight:2,Enter:3,ArrowUp:4,ArrowDown:5,ArrowLeft:6,ArrowRight:7});
 const FRAME_MS=1000/60;
 export function createNesAdapter({
   spawn=()=>new Worker(new URL('./nes-worker.mjs',import.meta.url),{type:'module'}),
   schedule=(fn,ms)=>setTimeout(fn,ms),cancel=id=>clearTimeout(id),
-  now=()=>performance.now(),timeoutMs=2000
+  now=()=>performance.now(),timeoutMs=2000,audioFactory=()=>createNesAudio()
 }={}) {
   return {systemId:'nes',requiresFile:true,async create({surface,file,onFault=()=>{}}) {
     if(!file||file.size<16||file.size>MAX_NES_BYTES)throw Error('Choisis une ROM NES locale de 4 Mio maximum.');
-    const bytes=new Uint8Array(await file.arrayBuffer());validateNes(bytes);
-    const ctx=surface?.getContext('2d');if(!ctx)throw Error('Canvas 2D indisponible.');
-    const image=ctx.createImageData(NES_WIDTH,NES_HEIGHT);
-    const worker=spawn();let seq=0,request=null,running=false,disposed=false,timer=null,inFlight=null,frame=0;
+    // Open Web Audio in the initiating user gesture, before awaiting ROM I/O.
+    let audio=null,worker,ctx,image,bytes;
+    try{audio=audioFactory();}catch{/* Audio unavailable: emulation remains functional. */}
+    try{
+      bytes=new Uint8Array(await file.arrayBuffer());validateNes(bytes);
+      ctx=surface?.getContext('2d');if(!ctx)throw Error('Canvas 2D indisponible.');
+      image=ctx.createImageData(NES_WIDTH,NES_HEIGHT);worker=spawn();
+    }catch(error){audio?.close();throw error;}
+    let seq=0,request=null,running=false,disposed=false,timer=null,inFlight=null,frame=0;
     const held=new Set();
     function finish(error,data) {
       if(!request)return;
@@ -36,7 +42,7 @@ export function createNesAdapter({
     function keyup(e){if(!held.has(e.code))return;e.preventDefault();held.delete(e.code);input(BUTTONS[e.code],false);}
     function dispose(){
       if(disposed)return;running=false;if(timer!==null)cancel(timer);timer=null;
-      held.clear();disposed=true;worker.terminate();finish(Error('Moteur NES arrêté.'));
+      held.clear();disposed=true;audio?.close();worker.terminate();finish(Error('Moteur NES arrêté.'));
       surface.removeEventListener('keydown',keydown);surface.removeEventListener('keyup',keyup);surface.removeEventListener('blur',release);
     }
     try{
@@ -48,6 +54,7 @@ export function createNesAdapter({
       const msg=await ask('frame');if(!(msg.pixels instanceof ArrayBuffer)||msg.pixels.byteLength!==NES_WIDTH*NES_HEIGHT*4)throw Error('Image NES invalide.');
       image.data.set(new Uint8ClampedArray(msg.pixels));ctx.putImageData(image,0,0);
       surface.dataset.frame=String(++frame);
+      if(running){try{audio?.push(msg.audio);}catch{/* Audio must not stop video. */}}
     }
     function queue(delay){
       timer=schedule(()=>{timer=null;if(!running||disposed)return;const start=now();
@@ -55,8 +62,8 @@ export function createNesAdapter({
           inFlight=null;running=false;dispose();onFault(error);
         });},delay);
     }
-    async function pause(){running=false;if(timer!==null)cancel(timer);timer=null;release();if(inFlight)await inFlight;}
-    function resume(){if(disposed||running)return;running=true;surface.focus?.();queue(0);}
+    async function pause(){running=false;audio?.flush();if(timer!==null)cancel(timer);timer=null;release();if(inFlight)await inFlight;}
+    function resume(){if(disposed||running)return;running=true;audio?.unlock();surface.focus?.();queue(0);}
     return {async start(){await draw();resume();},pause,resume,step:draw,async stop(){try{await pause();}finally{dispose();ctx.clearRect(0,0,NES_WIDTH,NES_HEIGHT);surface.dataset.frame='0';}},dispose};
   }};
 }
