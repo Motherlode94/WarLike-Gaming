@@ -1,0 +1,6 @@
+import {validateGb,GB_WIDTH,GB_HEIGHT,GB_FRAME_MS,MIN_GB_BYTES,MAX_GB_BYTES} from './gb-format.mjs';
+import {createWorkerAdapter} from './worker-adapter.mjs';
+// Game Boy joypad order: right, left, up, down, A, B, select, start.
+const buttons=Object.freeze({ArrowRight:0,ArrowLeft:1,ArrowUp:2,ArrowDown:3,KeyX:4,KeyZ:5,ShiftRight:6,Enter:7});
+const config=Object.freeze({systemId:'gb',label:'Game Boy',width:GB_WIDTH,height:GB_HEIGHT,minBytes:MIN_GB_BYTES,maxBytes:MAX_GB_BYTES,validate:validateGb,buttons,frameMs:GB_FRAME_MS,workerUrl:new URL('./gb-worker.mjs',import.meta.url)});
+export function createGbAdapter(options={}){return createWorkerAdapter(config,options);}

@@ -1,5 +1,12 @@
 # Historique
 
+## 0.5.0 - RETRO.02c
+
+- GameBoy-Online MIT auto-hébergé et adapté à un Worker local sans BIOS, données graphiques de démarrage, réseau ni audio-bridge hérité.
+- Émulation GB et Color, ROM seule/MBC1, vidéo native et clavier, validation stricte et RAM volatile.
+- Transport Worker mutualisé avec NES ; tests originaux des deux modes, commutation MBC1 et cycle de vie.
+- Audio GB, autres cartouches, jeux commerciaux et navigateur à certifier.
+
 ## 0.4.0 - RETRO.02b
 
 - Extension NES aux mappers 0, 1, 2, 3, 4 et 7 avec tests synthétiques de démarrage et commutation.
