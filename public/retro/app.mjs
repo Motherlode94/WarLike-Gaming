@@ -2,18 +2,21 @@ import {RuntimeManager} from './manager.mjs';
 import {createDiagnosticAdapter} from './diagnostic.mjs';
 import {createNesAudio} from './nes-audio.mjs';
 import {createNesAdapter} from './nes-adapter.mjs';
-import {createGbAdapter} from './gb-adapter.mjs';
+import {createGbAdapter,createGbAudio} from './gb-adapter.mjs';
 const $=id=>document.getElementById(id);
 const manager=new RuntimeManager();
 manager.register(createDiagnosticAdapter());
-let audioSink=null,muted=false;
+let audioSink=null,muted=false,audioGeneration=0;
 const audioLabels={inactive:'Son prêt au démarrage',ready:'Audio prêt',muted:'Son coupé',blocked:'Audio bloqué par le navigateur',unavailable:'Audio non disponible'};
 const setAudioStatus=state=>{$('audio-status').textContent=audioLabels[state==='inactive'&&muted?'muted':state]||audioLabels.unavailable;};
+const audioFactory=createSound=>()=>{
+  const generation=++audioGeneration;
+  audioSink=createSound({muted,onStatus:state=>{if(generation===audioGeneration)setAudioStatus(state);}});
+  return audioSink;
+};
 if(typeof Worker==='function'){
-  manager.register(createNesAdapter({audioFactory:()=>{
-    audioSink=createNesAudio({muted,onStatus:setAudioStatus});return audioSink;
-  }}));
-  manager.register(createGbAdapter());
+  manager.register(createNesAdapter({audioFactory:audioFactory(createNesAudio)}));
+  manager.register(createGbAdapter({audioFactory:audioFactory(createGbAudio)}));
 }
 $('audio-toggle').addEventListener('click',()=>{
   muted=!muted;audioSink?.setMuted(muted);
@@ -33,11 +36,11 @@ const render=state=>{
       const label=document.createElement('strong');label.textContent=s.label;button.append(label,document.createElement('span'));
       button.addEventListener('click',()=>run(()=>manager.selectSystem(s.id)));li.append(button);$('system-list').append(li);
     }
-    button.lastElementChild.textContent=s.installed?({diagnostic:'Diagnostic installé',nes:'Moteur installé · 6 mappers',gb:'Moteur installé · ROM / MBC1'}[s.id]):s.family+' · Moteur non installé';
+    button.lastElementChild.textContent=s.installed?({diagnostic:'Diagnostic installé',nes:'Moteur installé · 6 mappers',gb:'Moteur installé · ROM / 4 MBC'}[s.id]):s.family+' · Moteur non installé';
     button.setAttribute('aria-pressed',String(s.id===state.systemId));button.disabled=state.busy||active;
   }
   $('selected-title').textContent=selected.label;
-  $('selected-detail').textContent=selected.installed?({diagnostic:'Test du gestionnaire, pas un émulateur.',nes:'JSNES 2.0.0 · NTSC · vidéo, audio et clavier.',gb:'GameBoy-Online · GB / Color, mode automatique · vidéo et clavier, sans audio.'}[selected.id]):'Aucun moteur installé pour ce système.';
+  $('selected-detail').textContent=selected.installed?({diagnostic:'Test du gestionnaire, pas un émulateur.',nes:'JSNES 2.0.0 · NTSC · vidéo, audio et clavier.',gb:'GameBoy-Online · GB / Color, mode automatique · vidéo, audio et clavier.'}[selected.id]):'Aucun moteur installé pour ce système.';
   $('phase').textContent=state.busy?'Opération en cours':({idle:'Prêt',running:'En cours',paused:'En pause',error:'Erreur'})[state.phase];
   $('start').disabled=state.busy||active||!selected.installed||(selected.id!=='diagnostic'&&!state.file?.candidates.includes(selected.id));
   $('pause').disabled=state.busy||state.phase!=='running';
@@ -47,7 +50,7 @@ const render=state=>{
   $('clear').disabled=state.busy||active||!state.file;
   $('file').disabled=state.busy||active;
   $('game-controls').hidden=!['nes','gb'].includes(selected.id)||!selected.installed;
-  $('audio-controls').hidden=selected.id!=='nes'||!selected.installed;
+  $('audio-controls').hidden=!['nes','gb'].includes(selected.id)||!selected.installed;
   $('screen').setAttribute('aria-label',selected.id==='diagnostic'?'Écran du diagnostic':'Écran '+selected.label);
   $('screen').classList.toggle('nes-screen',selected.id==='nes'&&active);
   $('screen').classList.toggle('gb-screen',selected.id==='gb'&&active);
