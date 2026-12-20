@@ -1,5 +1,13 @@
 # Historique
 
+## 0.9.0 - RETRO.04a
+
+- mdcore MIT traduit en JavaScript par Binaryen 132, sans runtime WASM, BIOS ou changements CSP.
+- Mega Drive / Genesis PAL/NTSC : .md/.gen/.bin, ROM seule 32 Kio–4 Mio, vidéo, audio et clavier.
+- Transport Worker à cadence et fréquence audio déterminées par région ; 180 images identiques au binaire amont.
+- 80 tests Node et test de fumée Chromium réussi (sept sessions, clavier, mobile, CSP et réseau).
+- SRAM/EEPROM, SMD, CD, 32X et compatibilité commerciale non certifiés ; Z80/YM2612 à couvrir plus profondément.
+
 ## 0.8.1 - Correctif GB RTC
 
 - MBC3+RTC types 0F et 10 : registres, verrou, latch, halt, compteur jour et carry, horloge de session.

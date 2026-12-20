@@ -1,10 +1,11 @@
+import {isMdHeader} from './md-format.mjs';
 const entries = [
   ['diagnostic','Diagnostic WarLike','Test local du gestionnaire',[]],
   ['nes','NES / Famicom','8 bits',['nes']],
   ['snes','Super Nintendo','16 bits',['sfc','smc']],
   ['gb','Game Boy / Color','Portable',['gb','gbc']],
   ['gba','Game Boy Advance','Portable',['gba']],
-  ['megadrive','Mega Drive','16 bits',['md','gen']],
+  ['megadrive','Mega Drive / Genesis','16 bits',['md','gen','bin']],
   ['n64','Nintendo 64','3D',['n64','z64','v64']],
   ['ps1','PlayStation','3D',['cue','bin','iso','chd']],
   ['nds','Nintendo DS','Portable',['nds']],
@@ -24,6 +25,7 @@ export function findSystem(id) { return SYSTEMS.find(system => system.id === id)
 export function detectHeader(bytes) {
   if (matches(bytes,[0x4e,0x45,0x53,0x1a])) return 'nes';
   if ([[0x80,0x37,0x12,0x40],[0x37,0x80,0x40,0x12],[0x40,0x12,0x37,0x80]].some(m=>matches(bytes,m))) return 'n64';
+  if(bytes.length>=0x110&&isMdHeader(bytes))return 'megadrive';
   return null;
 }
 export async function inspectLocalFile(file) {
@@ -34,8 +36,9 @@ export async function inspectLocalFile(file) {
   }
   const extension = getExtension(file.name);
   if (['zip','7z','rar','gz'].includes(extension)) throw new Error('Les archives ne sont pas prises en charge dans ce lot.');
-  const bytes = new Uint8Array(await file.slice(0,64).arrayBuffer());
-  if (!bytes.length || bytes.length > 64) throw new Error('En-tête de fichier illisible.');
+  const headerLimit=['md','gen','bin'].includes(extension)?0x110:64;
+  const bytes = new Uint8Array(await file.slice(0,headerLimit).arrayBuffer());
+  if (!bytes.length || bytes.length > headerLimit) throw new Error('En-tête de fichier illisible.');
   const identified = detectHeader(bytes);
   const candidates = identified ? [identified] : SYSTEMS.filter(s=>s.extensions.includes(extension)).map(s=>s.id);
   if (!candidates.length) throw new Error('Format non identifié. Aucun moteur ne sera lancé.');

@@ -7,6 +7,7 @@ import {resolve,sep,extname} from 'node:path';
 import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
 import {snesFixture,snesToneFixture} from '../tests/fixtures/snes-rom.mjs';
+import {mdFixture} from '../tests/fixtures/md-rom.mjs';
 const require=createRequire(import.meta.url);
 let chromium;
 try{({chromium}=require('playwright'));}catch{throw Error('Playwright manquant : voir README (certification navigateur facultative).');}
@@ -47,9 +48,9 @@ try{
     assert.deepEqual(await screen.evaluate(c=>[c.width,c.height]),[width,height]);
     if(audio){await page.locator('#audio-toggle').click();assert.equal(await page.locator('#audio-toggle').getAttribute('aria-pressed'),'true');}
     else assert.equal(await page.locator('#audio-controls').isVisible(),false);
-    if(system==='snes'&&name==='fixture.sfc'){
+    if((system==='snes'&&name==='fixture.sfc')||system==='megadrive'){
       await screen.focus();await page.keyboard.down('KeyZ');
-      await page.waitForFunction(()=>{const c=document.querySelector('#screen');return c.getContext('2d').getImageData(256,240,1,1).data[1]>200;});
+      await page.waitForFunction(()=>{const c=document.querySelector('#screen');return c.getContext('2d').getImageData(Math.floor(c.width/2),Math.floor(c.height/2),1,1).data[1]>200;});
       await page.keyboard.up('KeyZ');
     }
     await page.locator('#pause').click();await page.waitForFunction(()=>document.querySelector('#phase').textContent==='En pause');
@@ -66,7 +67,9 @@ try{
   await checkSession('fixture.gbc',gb(0x80),'gb',160,144);
   await checkSession('fixture.sfc',Buffer.from(snesFixture()),'snes',512,480,true);
   await checkSession('tone.sfc',Buffer.from(snesToneFixture()),'snes',512,480,true);
+  await checkSession('ntsc.bin',Buffer.from(mdFixture({region:'U'})),'megadrive',640,480,true);
+  await checkSession('pal.md',Buffer.from(mdFixture({region:'E'})),'megadrive',640,480,true);
   await page.setViewportSize({width:390,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Débordement mobile');
   assert.deepEqual(await page.evaluate(()=>window.retroCsp),[],'CSP');assert.deepEqual(errors,[],'Erreurs JavaScript');assert.deepEqual(external,[],'Réseau externe');
-  console.log('PASS Chromium : quatre formats, mobile, CSP et réseau local.');
+  console.log('PASS Chromium : NES, GB, GBC, SNES et Mega Drive PAL/NTSC, mobile, CSP et réseau local.');
 }finally{await browser?.close();await new Promise(r=>server.close(r));}

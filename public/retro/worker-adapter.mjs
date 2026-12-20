@@ -7,10 +7,14 @@ export function createWorkerAdapter(config,{
   return {systemId,requiresFile:true,async create({surface,file,onFault=()=>{}}) {
     if(!file||file.size<minBytes||file.size>maxBytes)throw Error('Choisis une ROM locale '+label+' valide.');
     // Open Web Audio in the initiating user gesture, before awaiting ROM I/O.
-    let audio=null,worker,ctx,image,bytes;
+    let audio=null,worker,ctx,image,bytes,cadence=frameMs;
     try{audio=audioFactory();}catch{/* Audio unavailable: emulation remains functional. */}
     try{
-      bytes=new Uint8Array(await file.arrayBuffer());validate(bytes);
+      bytes=new Uint8Array(await file.arrayBuffer());const details=validate(bytes);
+      if(config.timing){const timing=config.timing(details);
+        if(!Number.isFinite(timing.frameMs)||timing.frameMs<=0)throw Error("Cadence du moteur invalide.");
+        cadence=timing.frameMs;audio?.setSampleRate?.(timing.sampleRate);
+      }
       ctx=surface?.getContext('2d');if(!ctx)throw Error('Canvas 2D indisponible.');
       image=ctx.createImageData(width,height);worker=spawn();
     }catch(error){audio?.close();throw error;}
@@ -55,7 +59,7 @@ export function createWorkerAdapter(config,{
     }
     function queue(delay){
       timer=schedule(()=>{timer=null;if(!running||disposed)return;const start=now();
-        inFlight=draw();inFlight.then(()=>{inFlight=null;if(running&&!disposed)queue(Math.max(0,frameMs-(now()-start)));},error=>{
+        inFlight=draw();inFlight.then(()=>{inFlight=null;if(running&&!disposed)queue(Math.max(0,cadence-(now()-start)));},error=>{
           inFlight=null;running=false;dispose();onFault(error);
         });},delay);
     }

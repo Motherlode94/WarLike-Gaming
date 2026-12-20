@@ -26,6 +26,10 @@ export function createPcmAudio({
     muted=Boolean(value);if(!context||closed){status();return;}
     flush();gain.gain.value=muted?0:PLAYBACK_GAIN;if(!muted)unlock();status();
   }
+  function setSampleRate(rate){
+    if(!Number.isInteger(rate)||rate<8000||rate>192000)throw Error("Fréquence PCM invalide.");
+    if(rate!==sampleRate){flush();sampleRate=rate;}
+  }
   function push(buffer){
     if(closed||muted||!context||context.state!=='running')return false;
     if(!(buffer instanceof ArrayBuffer)||buffer.byteLength%8!==0||buffer.byteLength>maxAudioFloats*4||buffer.byteLength===0)return false;
@@ -43,7 +47,7 @@ export function createPcmAudio({
     try{context?.removeEventListener?.('statechange',status);context?.close()?.catch(()=>{});}catch{}
     status();
   }
-  return {push,flush,setMuted,unlock,close};
+  return {push,flush,setMuted,setSampleRate,unlock,close};
 }
 
 export function createNesAudio(options={}){return createPcmAudio(options);}
