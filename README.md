@@ -20,7 +20,7 @@ Tests Node : validation des fiches, import, isolation des données publiques. Le
 
 Les règles du dépôt sont dans `AGENTS.md`.
 
-## WarLike Retro Gaming (RETRO.03a, 0.7.0)
+## WarLike Retro Gaming (RETRO.03b, 0.8.0)
 
 L'espace local `/retro/` exécute les premiers programmes NES, Game Boy / Color et SNES expérimentale localement, sans serveur ni dépendance réseau. Le registre expose les systèmes prévus et leur disponibilité réelle. Le contrat d'adaptateur permet de démarrer, mettre en pause, reprendre, avancer d'une image, arrêter et libérer un runtime. Un diagnostic Canvas 2D original valide ce cycle. Aucune ROM commerciale ni compatibilité avec un jeu commercial n'est certifiée. Les systèmes non installés ne peuvent pas démarrer.
 
@@ -65,16 +65,24 @@ Image 160 × 144, une itération de 70 224 cycles à 4 194 304 Hz (~59,73 Hz), m
 
 Certification Node : programmes originaux sans données graphiques fournies, modes GB/GBC, palette qui change par entrée clavier, MBC1/2/3/5 (commutation ROM/RAM, registre 9 bits et RAM 128 Kio), PCM GB/GBC d'une ROM de tonalité originale, lecture simulée, nettoyage Worker et régression NES. Les tests ne certifient pas les jeux commerciaux, la précision exhaustive du matériel, ni Chromium. Le site conserve l'isolement du Game Design privé et n'engage aucun coût supplémentaire.
 
-### RETRO.03a — Super Nintendo (expérimental)
+### RETRO.03a–b — Super Nintendo (expérimental)
 
-Port JavaScript de SnesJs (angelo_wf, MIT, [source](https://github.com/angelo-wf/SnesJs)), épinglé à l'arbre Git `b904fdb63be15dc0470b69091622ba5b1bde7275`. Les sources CPU 65C816, PPU, cartouche et système sont assemblées dans un module local (licence, empreintes des blobs et SHA-256 dans `public/retro/vendor/snesjs/manifest.json`). **L'APU/SPC/DSP et tout firmware IPL sont exclus : une ROM qui accède aux registres audio échoue explicitement, plutôt que de simuler un périphérique absent.** Pas de jeu ou BIOS fourni, de CDN, WASM, stockage permanent ni de changement CSP.
+Port JavaScript de SnesJs (angelo_wf, MIT, [source](https://github.com/angelo-wf/SnesJs)), épinglé à l'arbre Git `b904fdb63be15dc0470b69091622ba5b1bde7275`. Les sources CPU 65C816, PPU, cartouche, système, SPC700 et DSP sont intégrées en modules locaux (licence, empreintes des blobs et SHA-256 dans `public/retro/vendor/snesjs/manifest.json`). Aucun BIOS, IPL, jeu, CDN, WASM ou changement CSP. Le fichier APU amont qui embarquait l'IPL n'est pas distribué.
 
-Validation : LoROM lente (0x20), ROM seule sans SRAM ou coprocesseur, NTSC Japon/Amérique du Nord, taille puissance de deux de 32 Kio à 4 Mio exactement déclarée, sommes de contrôle et vecteur de reset valides. En-têtes copieur, HiROM, FastROM, PAL, SRAM et puces spéciales refusés. Cette validation ne garantit pas la compatibilité des jeux : le moteur amont est ancien et incomplet, et la précision du matériel n'est pas certifiée.
+La phase RETRO.03b ajoute une machine d'états originale WarLike (`snes-apu.mjs`) qui implémente le protocole public de chargement SPC700 ([référence SNESdev](https://snes.nesdev.org/wiki/Booting_the_SPC700)) : initialisation, accusés, compteur circulaire, blocs multiples et démarrage du programme fourni par la ROM locale. Le programme SPC est réellement exécuté par le cœur ouvert ; le DSP décode les échantillons BRR et produit un flux PCM stéréo à 32 040 Hz (cadence du moteur amont). 534 échantillons stéréo par image nominale, bloc borné à 1024; file Web Audio mutualisée, gain, coupure, pause silencieuse et nettoyage. Le chargeur est fonctionnel et non cycle-exact : il ne simule pas chaque instruction de l'IPL absent. L'entrée documentée du chargeur est reconnue, mais les lectures de firmware après démarrage sont refusées lorsqu'il est actif. Echo DSP, comportements matériels non implémentés dans SnesJs et compatibilité commerciale restent non certifiés.
 
-Sortie PPU 512 × 480 (lignes doublées par le moteur), cible 60 images/s selon l'appareil. Clavier pour les 12 boutons du premier port, cycle de session Worker commun aux autres moteurs : pause/reprise, pas d'une image, arrêt et timeout. Pas de son ni de manette physique. Le programme original de test 65C816 initialise CGRAM, lit le bouton B et change la couleur visible ; tests de format, banque ROM, Worker réel, rejet APU, nettoyage et régressions. Aucun jeu commercial testé ; ni performances temps réel ni rendu Chromium certifiés.
+| Cartouche | Mapping | ROM | SRAM volatile |
+| --- | --- | --- | --- |
+| ROM seule (00) | LoROM 20/30 | 32 Kio–4 Mio | aucune |
+| ROM seule (00) | HiROM 21/31 | 64 Kio–4 Mio | aucune |
+| ROM+RAM / batterie (01/02) | LoROM 20/30 ou HiROM 21/31 | comme ci-dessus | 2/4/8/16/32 Kio |
+
+Validation : tailles puissances de deux exactement déclarées, somme de contrôle et complément, vecteur de reset, NTSC Japon/Amérique du Nord. En-têtes copieur, ExHiROM, PAL, puces spéciales et autres variantes exclues. Correction du masque HiROM par banques 64 Kio et des fenêtres SRAM conventionnelles. SRAM perdue à l'arrêt, même avec batterie déclarée ; sans persistance de sauvegardes. Une ROM valide n'est pas une garantie qu'un jeu tourne : le moteur amont est ancien et incomplet.
+
+Sortie PPU 512 × 480 (lignes doublées par le moteur), cible 60 images/s selon l'appareil. Clavier pour les 12 boutons du premier port, session Worker mutualisée : pause/reprise, pas d'une image, arrêt et timeout. Le test original 65C816 change la couleur visible en fonction du bouton B. Un second programme original 65C816 charge dans le SPC700 un petit programme audio et un échantillon BRR créés pour les tests ; vérification des accusés, wrap du compteur, blocs, temporisateurs, exécution SPC, PCM stéréo réel, transport Worker et cycle de vie, mappages et SRAM, absence de firmware. Les tests ne certifient ni les ROM commerciales, ni les performances temps réel, ni Chromium, ni la sortie physique du son.
 
 ### Certification navigateur reproductible (facultative)
 
 `npm run test:browser` sert uniquement le site compilé sur loopback avec ses véritables en-têtes ; utilise des ROM synthétiques originales et vérifie démarrage NES/GB/GBC/SNES, commandes, dimensions, contrôle du son, mobile, violations CSP et absence de requêtes externes. Le script ne télécharge rien ni ne déploie rien. Installer Playwright (outil de test uniquement) et Chromium sur une machine autorisée à télécharger ces outils : par exemple `npm install --no-save --package-lock=false playwright@1.62.1`, puis `npx playwright install chromium`. On peut également préciser un Chromium déjà installé avec `CHROMIUM_PATH`. Exécuter `npm run build` puis `npm run test:browser`. Ne pas ajouter ces outils au site public. Le navigateur exécutable est absent dans l'environnement de travail : le test de fumée est préparé, pas certifié. La sortie audio physique demande une écoute manuelle sur un appareil.
 
-Suite : RETRO.03b (APU SNES sans firmware propriétaire, autres modes de cartouche), puis Mega Drive, sauvegardes et outils d'étude par lots séparés. RETRO.03 et suivants : intégrer les autres moteurs ouverts avec les mêmes garanties, par étapes. Le stockage de sauvegardes, les manettes, l'intégration WarLike PC et les outils d'analyse LAB restent à faire. Aucune modification du Worker privé, de la CSP, des déploiements ou de la facturation.
+Suite : RETRO.04a (Mega Drive), puis sauvegardes et outils d'étude par lots séparés. RETRO.03 et suivants : intégrer les autres moteurs ouverts avec les mêmes garanties, par étapes. Le stockage de sauvegardes, les manettes, l'intégration WarLike PC et les outils d'analyse LAB restent à faire. Aucune modification du Worker privé, de la CSP, des déploiements ou de la facturation.

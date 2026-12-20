@@ -1,5 +1,7 @@
 // SnesJs, copyright (c) 2019 angelo_wf. MIT; see LICENSE.
-// WarLike port: module scope, no APU/IPL, DOM or network.
+// WarLike port: module scope, no IPL firmware, DOM or network.
+import {SnesApu} from "../../snes-apu.mjs";
+import {SNES_AUDIO_RATE} from "../../snes-format.mjs";
 const clearArray = arr => arr.fill(0);
 const log = () => {};
 const getWordRep = n => n.toString(16).padStart(4,'0');
@@ -2998,7 +3000,7 @@ function Cart(data, header, isHirom) {
   this.hasSram = header.chips > 0;
   this.sram = new Uint8Array(this.hasSram ? header.ramSize : 0);
 
-  this.banks = header.romSize / 0x8000;
+  this.banks = header.romSize / (isHirom ? 0x10000 : 0x8000);
   this.sramSize = this.sram.length;
   log(
     "Loaded " + (this.isHirom ? "HiROM" : "LoROM") + " rom: \"" + header.name + "\"; " +
@@ -3016,20 +3018,20 @@ function Cart(data, header, isHirom) {
   this.read = function(bank, adr) {
     if(!this.isHirom) {
       if(adr < 0x8000) {
-        if(bank >= 0x70 && bank < 0x7e && this.hasSram) {
+        if(((bank >= 0x70 && bank < 0x7e) || bank >= 0xf0) && this.hasSram) {
           // sram
           return this.sram[
-            (((bank - 0x70) << 15) | (adr & 0x7fff)) & (this.sramSize - 1)
+            ((((bank & 0x7f) - 0x70) << 15) | (adr & 0x7fff)) & (this.sramSize - 1)
           ];
         }
       }
       return this.data[((bank & (this.banks - 1)) << 15) | (adr & 0x7fff)];
     } else {
       if(adr >= 0x6000 && adr < 0x8000 && this.hasSram) {
-        if((bank < 0x40 || (bank >= 0x80 && bank < 0xc0))) {
+        if(((bank & 0x7f) >= 0x20 && (bank & 0x7f) < 0x40)) {
           // sram
           return this.sram[
-            (((bank & 0x3f) << 13) | (adr & 0x1fff)) & (this.sramSize - 1)
+            ((((bank & 0x3f) - 0x20) << 13) | (adr & 0x1fff)) & (this.sramSize - 1)
           ]
         }
       }
@@ -3039,17 +3041,17 @@ function Cart(data, header, isHirom) {
 
   this.write = function(bank, adr, value) {
     if(!this.isHirom) {
-      if(adr < 0x8000 && bank >= 0x70 && bank < 0x7e && this.hasSram) {
+      if(adr < 0x8000 && ((bank >= 0x70 && bank < 0x7e) || bank >= 0xf0) && this.hasSram) {
         this.sram[
-          (((bank - 0x70) << 15) | (adr & 0x7fff)) & (this.sramSize - 1)
+          ((((bank & 0x7f) - 0x70) << 15) | (adr & 0x7fff)) & (this.sramSize - 1)
         ] = value;
       }
     } else {
       if(adr >= 0x6000 && adr < 0x8000 && this.hasSram) {
-        if((bank < 0x40 || (bank >= 0x80 && bank < 0xc0))) {
+        if(((bank & 0x7f) >= 0x20 && (bank & 0x7f) < 0x40)) {
           // sram
           this.sram[
-            (((bank & 0x3f) << 13) | (adr & 0x1fff)) & (this.sramSize - 1)
+            ((((bank & 0x3f) - 0x20) << 13) | (adr & 0x1fff)) & (this.sramSize - 1)
           ] = value;
         }
       }
@@ -3063,7 +3065,8 @@ function Snes() {
 
   this.ppu = new Ppu(this);
 
-  // RETRO.03a: no APU or IPL firmware; reject access to sound I/O.
+  this.apu = new SnesApu();
+  this.apuCyclesPerMaster = (SNES_AUDIO_RATE * 32) / (1364 * 262 * 60);
 
   this.ram = new Uint8Array(0x20000);
 
@@ -3109,7 +3112,7 @@ function Snes() {
 
     this.cpu.reset();
     this.ppu.reset();
-
+    this.apu.reset();
     if(this.cart) {
       this.cart.reset(hard);
     }
@@ -3120,7 +3123,7 @@ function Snes() {
 
     this.cpuCyclesLeft = 5 * 8 + 12; // reset: 5 read cycles + 2 IO cycles
     this.cpuMemOps = 0;
-
+    this.apuCatchCycles = 0;
 
     // for cpu-ports
     this.ramAdr = 0;
@@ -3184,8 +3187,7 @@ function Snes() {
   // cycle functions
 
   this.cycle = function(noPpu) {
-
-
+    this.apuCatchCycles += this.apuCyclesPerMaster * 2;
 
     if(this.joypadStrobe) {
       this.joypad1Val = this.joypad1State;
@@ -3269,7 +3271,7 @@ function Snes() {
       this.xPos = 0;
       this.yPos++;
       if(this.yPos === 262) {
-
+        this.catchUpApu();
 
         this.yPos = 0;
         this.frames++;
@@ -3287,7 +3289,14 @@ function Snes() {
     this.cpuCyclesLeft -= 2;
   }
 
+  this.catchUpApu = function() {
+    const count=Math.floor(this.apuCatchCycles);
+    for(let i=0;i<count;i++)this.apu.cycle();
+    this.apuCatchCycles-=count;
+  }
+
   this.runFrame = function(noPpu) {
+    this.apu.beginFrame();
     do {
       this.cycle(noPpu);
     } while(!(this.xPos === 0 && this.yPos === 0));
@@ -3747,7 +3756,7 @@ function Snes() {
     }
     if(adr >= 0x40 && adr < 0x80) {
 
-      throw Error("SNES : accès audio APU non pris en charge dans ce lot.");
+      this.catchUpApu();return this.apu.cpuRead(adr & 3);
     }
     if(adr === 0x80) {
       let val = this.ram[this.ramAdr++];
@@ -3764,7 +3773,7 @@ function Snes() {
     }
     if(adr >= 0x40 && adr < 0x80) {
 
-      throw Error("SNES : accès audio APU non pris en charge dans ce lot.");
+      this.catchUpApu();this.apu.cpuWrite(adr & 3,value);return;
     }
     switch(adr) {
       case 0x80: {

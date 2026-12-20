@@ -3,7 +3,7 @@ import {createDiagnosticAdapter} from './diagnostic.mjs';
 import {createNesAudio} from './nes-audio.mjs';
 import {createNesAdapter} from './nes-adapter.mjs';
 import {createGbAdapter,createGbAudio} from './gb-adapter.mjs';
-import {createSnesAdapter} from './snes-adapter.mjs';
+import {createSnesAdapter,createSnesAudio} from './snes-adapter.mjs';
 const $=id=>document.getElementById(id);
 const manager=new RuntimeManager();
 manager.register(createDiagnosticAdapter());
@@ -18,7 +18,7 @@ const audioFactory=createSound=>()=>{
 if(typeof Worker==='function'){
   manager.register(createNesAdapter({audioFactory:audioFactory(createNesAudio)}));
   manager.register(createGbAdapter({audioFactory:audioFactory(createGbAudio)}));
-  manager.register(createSnesAdapter());
+  manager.register(createSnesAdapter({audioFactory:audioFactory(createSnesAudio)}));
 }
 $('audio-toggle').addEventListener('click',()=>{
   muted=!muted;audioSink?.setMuted(muted);
@@ -38,11 +38,11 @@ const render=state=>{
       const label=document.createElement('strong');label.textContent=s.label;button.append(label,document.createElement('span'));
       button.addEventListener('click',()=>run(()=>manager.selectSystem(s.id)));li.append(button);$('system-list').append(li);
     }
-    button.lastElementChild.textContent=s.installed?({diagnostic:'Diagnostic installé',nes:'Moteur installé · 6 mappers',gb:'Moteur installé · ROM / 4 MBC',snes:'Expérimental · LoROM sans audio'}[s.id]):s.family+' · Moteur non installé';
+    button.lastElementChild.textContent=s.installed?({diagnostic:'Diagnostic installé',nes:'Moteur installé · 6 mappers',gb:'Moteur installé · ROM / 4 MBC',snes:'Expérimental · LoROM/HiROM + audio'}[s.id]):s.family+' · Moteur non installé';
     button.setAttribute('aria-pressed',String(s.id===state.systemId));button.disabled=state.busy||active;
   }
   $('selected-title').textContent=selected.label;
-  $('selected-detail').textContent=selected.installed?({diagnostic:'Test du gestionnaire, pas un émulateur.',nes:'JSNES 2.0.0 · NTSC · vidéo, audio et clavier.',gb:'GameBoy-Online · GB / Color, mode automatique · vidéo, audio et clavier.',snes:'SnesJs · LoROM NTSC simple · expérimental, accès APU non pris en charge.'}[selected.id]):'Aucun moteur installé pour ce système.';
+  $('selected-detail').textContent=selected.installed?({diagnostic:'Test du gestionnaire, pas un émulateur.',nes:'JSNES 2.0.0 · NTSC · vidéo, audio et clavier.',gb:'GameBoy-Online · GB / Color, mode automatique · vidéo, audio et clavier.',snes:'SnesJs · LoROM/HiROM NTSC · vidéo, audio et SRAM volatile · expérimental.'}[selected.id]):'Aucun moteur installé pour ce système.';
   $('phase').textContent=state.busy?'Opération en cours':({idle:'Prêt',running:'En cours',paused:'En pause',error:'Erreur'})[state.phase];
   $('start').disabled=state.busy||active||!selected.installed||(selected.id!=='diagnostic'&&!state.file?.candidates.includes(selected.id));
   $('pause').disabled=state.busy||state.phase!=='running';
@@ -53,7 +53,7 @@ const render=state=>{
   $('file').disabled=state.busy||active;
   $('game-controls').hidden=!['nes','gb','snes'].includes(selected.id)||!selected.installed;
   $('game-controls').textContent=selected.id==='snes'?'Clavier : flèches · X (A) · Z (B) · S (X) · A (Y) · Q (L) · E (R) · Entrée (Start) · Maj droite (Select). Clique sur l’écran pour jouer.':'Clavier : flèches · X (A) · Z (B) · Entrée (Start) · Maj droite (Select). Clique sur l’écran pour jouer.';
-  $('audio-controls').hidden=!['nes','gb'].includes(selected.id)||!selected.installed;
+  $('audio-controls').hidden=!['nes','gb','snes'].includes(selected.id)||!selected.installed;
   $('screen').setAttribute('aria-label',selected.id==='diagnostic'?'Écran du diagnostic':'Écran '+selected.label);
   $('screen').classList.toggle('nes-screen',selected.id==='nes'&&active);
   $('screen').classList.toggle('gb-screen',selected.id==='gb'&&active);
