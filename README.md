@@ -20,7 +20,7 @@ Tests Node : validation des fiches, import, isolation des données publiques. Le
 
 Les règles du dépôt sont dans `AGENTS.md`.
 
-## WarLike Retro Gaming (RETRO.03b, 0.8.0)
+## WarLike Retro Gaming (RETRO.03b + correctif GB RTC, 0.8.1)
 
 L'espace local `/retro/` exécute les premiers programmes NES, Game Boy / Color et SNES expérimentale localement, sans serveur ni dépendance réseau. Le registre expose les systèmes prévus et leur disponibilité réelle. Le contrat d'adaptateur permet de démarrer, mettre en pause, reprendre, avancer d'une image, arrêter et libérer un runtime. Un diagnostic Canvas 2D original valide ce cycle. Aucune ROM commerciale ni compatibilité avec un jeu commercial n'est certifiée. Les systèmes non installés ne peuvent pas démarrer.
 
@@ -57,13 +57,18 @@ Modes GB monochrome et GBC par l'en-tête (0x80/0xC0 pour GBC), contrôle de som
 | MBC1 | 01–03 | 32–512 Kio | 0/8/32 Kio |
 | MBC2 | 05–06 | 32–256 Kio | 512 cellules de 4 bits |
 | MBC3 sans RTC | 11–13 | 32 Kio–2 Mio | 0/8/32 Kio |
+| MBC3 avec RTC | 0F–10 | 32 Kio–2 Mio | 0/8/32 Kio |
 | MBC5 sans rumble | 19–1B | 32 Kio–8 Mio | 0/8/32/64/128 Kio |
 
-La RAM respecte la taille déclarée et le verrou d'accès ; aucune RAM externe fictive n'est créée pour les cartouches sans RAM. MBC2 utilise le bit d'adresse A8 et les miroirs de RAM nibble ; MBC3 exclut les types avec RTC ; MBC5 utilise les neuf bits de sélection ROM y compris la banque zéro. Les registres et limites sont testés sur des ROM synthétiques. Aucun stockage persistant : la RAM batterie est perdue à l'arrêt. RTC, rumble, SGB, autres MBC et liaison série restent hors périmètre. Référence technique : [Pan Docs MBC2](https://gbdev.io/pandocs/MBC2.html).
+La RAM respecte la taille déclarée et le verrou d'accès ; aucune RAM externe fictive n'est créée pour les cartouches sans RAM. MBC2 utilise le bit d'adresse A8 et les miroirs de RAM nibble ; MBC3 gère les types avec et sans RTC (correctif 0.8.1) ; MBC5 utilise les neuf bits de sélection ROM y compris la banque zéro. Les registres et limites sont testés sur des ROM synthétiques. Aucun stockage persistant : la RAM batterie est perdue à l'arrêt. Le rumble, les fonctions spécifiques Super Game Boy (bordures, commandes et palettes SGB), les autres MBC et la liaison série restent hors périmètre. Référence technique : [Pan Docs MBC2](https://gbdev.io/pandocs/MBC2.html).
 
 Image 160 × 144, une itération de 70 224 cycles à 4 194 304 Hz (~59,73 Hz), mêmes touches que NES, pause, pas d'une image (une itération locale), reprise, arrêt et timeout. Le rendu peut rester identique quand la ROM ne modifie pas l'écran ou éteint le LCD. Le transport Worker de RETRO.02b est mutualisé sans relâcher la CSP ou changer le moteur NES. RETRO.02d raccorde l'APU amont au transport PCM stéréo : cadence native arrondie 44 151 Hz, maximum 4096 flottants par itération, suppression de la composante continue par filtre numérique (non calibré sur l'amplificateur physique). La même file Web Audio bornée que NES lit les blocs au taux natif, avec coupure, pause silencieuse, reprise et nettoyage. Le pont audio historique reste désactivé.
 
 Certification Node : programmes originaux sans données graphiques fournies, modes GB/GBC, palette qui change par entrée clavier, MBC1/2/3/5 (commutation ROM/RAM, registre 9 bits et RAM 128 Kio), PCM GB/GBC d'une ROM de tonalité originale, lecture simulée, nettoyage Worker et régression NES. Les tests ne certifient pas les jeux commerciaux, la précision exhaustive du matériel, ni Chromium. Le site conserve l'isolement du Game Design privé et n'engage aucun coût supplémentaire.
+
+### Correctif GB RTC — 0.8.1
+
+Prise en charge des cartouches MBC3 avec horloge (0F sans SRAM, 10 avec SRAM), sélection des registres 08–0C, accès protégé par le verrou RAM/RTC, verrouillage des valeurs par séquence 00→01, compteur 512 jours, arrêt/reprise et retenue de débordement. L'horloge de session utilise une source monotone et avance également pendant la pause ; elle démarre à zéro à chaque nouvelle session. Les valeurs d'écriture hors plages usuelles sont bornées, et le comportement cycle-exact du quartz n'est pas certifié. Référence : [Pan Docs MBC3](https://gbdev.io/pandocs/MBC3.html). Les cartouches signalées « SGB Enhanced » (indicateur 03) ne sont plus refusées : elles démarrent en mode GB/CGB standard selon leur en-tête CGB, sans fonctionnalités SGB. Les diagnostics affichent désormais les codes de type, ROM et RAM. **Les sauvegardes SRAM et horloge ne persistent pas après arrêt ou fermeture**, même sur cartouche à batterie. Les tests n'incluent que des programmes synthétiques originaux.
 
 ### RETRO.03a–b — Super Nintendo (expérimental)
 

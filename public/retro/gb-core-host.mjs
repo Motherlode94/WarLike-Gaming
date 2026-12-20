@@ -2,13 +2,13 @@ import GameBoyCore from './vendor/gameboy-online/core.mjs';
 import {configureGbCartridge} from './gb-mbc.mjs';
 import {attachGbPcm} from './gb-pcm.mjs';
 import {validateGb,GB_WIDTH,GB_HEIGHT,GB_AUDIO_RATE} from './gb-format.mjs';
-export function createGbCore(bytes){
+export function createGbCore(bytes,{now}={}){
   const details=validateGb(bytes);
   let binary='';
   for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));
   const core=new GameBoyCore(null,binary);
   // No DOM canvas, resize library, storage or BIOS. Native core framebuffer is copied out.
-  core.initMemory();core.ROMLoad();core.initSound();configureGbCartridge(core,details);
+  core.initMemory();core.ROMLoad();core.initSound();configureGbCartridge(core,details,{now});
   if(Math.round(core.clocksPerSecond/core.audioResamplerFirstPassFactor)!==GB_AUDIO_RATE)throw Error('Fréquence PCM inattendue.');
   const pcm=attachGbPcm(core);
   if(core.usedBootROM||core.usedGBCBootROM||core.GBBOOTROM.length||core.GBCBOOTROM.length)throw Error('BIOS interdit.');

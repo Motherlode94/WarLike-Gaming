@@ -42,7 +42,7 @@ test('validates GB/GBC mode, header checksum, exact size and supported cartridge
   assert.equal(validateGb(fixture(0,3,2,3)).ramBytes,32768);
   for(const invalid of [new Uint8Array(10),new Uint8Array(MAX_GB_BYTES+1),fixture().slice(0,30000),fixture(0,0x1c,1),fixture(0,1,1,3),fixture(0,0,1),fixture(0,3,1,0)])assert.throws(()=>validateGb(invalid));
   const corrupted=fixture();corrupted[0x134]^=1;assert.throws(()=>validateGb(corrupted),/contrôle/);
-  const sgb=fixture();sgb[0x146]=3;checksum(sgb);assert.throws(()=>validateGb(sgb),/Super Game Boy/);
+  const sgb=fixture();sgb[0x146]=3;checksum(sgb);assert.equal(validateGb(sgb).sgbEnhanced,true);sgb[0x146]=1;checksum(sgb);assert.throws(()=>validateGb(sgb),/Super Game Boy/);
 });
 test('GB and GBC core boot without any BIOS and execute a changing original framebuffer',()=>{
   for(const flag of [0,0x80,0xc0]){
@@ -128,7 +128,7 @@ test('no phantom external RAM on MBC1/3/5 ROM-only boards; unsupported variants 
   for(const type of [1,0x11,0x19]){
     const c=createGbCore(fixture(0,type,1)).core;c.memoryWrite(0,10);c.memoryWrite(0xa000,0x45);assert.equal(c.memoryRead(0xa000),255);assert.equal(c.MBCRam.length,0);
   }
-  for(const b of [fixture(0,0x0f,1),fixture(0,0x10,1,2),fixture(0,0x1c,1),fixture(0,5,4),fixture(0,0x13,7,3),fixture(0,0x1b,1,1)])assert.throws(()=>validateGb(b));
+  for(const b of [fixture(0,0x0f,1,2),fixture(0,0x10,1,0),fixture(0,0x1c,1),fixture(0,5,4),fixture(0,0x13,7,3),fixture(0,0x1b,1,1)])assert.throws(()=>validateGb(b));
 });
 function toneFixture(mode){
   const b=fixture(mode);b.fill(0,0x150,0x200);
@@ -174,4 +174,47 @@ test('production Worker boots MBC2, MBC3 and MBC5 synthetic cartridges', {timeou
     try{await m.start(c.surface);await m.pause();await m.step();assert.equal(c.frames.length,2);}
     finally{if(['running','paused','error'].includes(m.snapshot.phase))await m.stop();}
   }
+});
+
+test('MBC3 RTC variants and SGB-enhanced flag work in ordinary GB/CGB mode',()=>{
+  for(const [type,ram] of [[0x0f,0],[0x10,3]]){
+    const rom=fixture(0x80,type,6,ram);rom[0x146]=3;checksum(rom);
+    const engine=createGbCore(rom);assert.equal(engine.details.rtc,true);assert.equal(engine.details.mode,'gbc');assert.equal(engine.details.sgbEnhanced,true);
+    assert.equal(engine.core.MBCRam.length,type===0x10?32768:0);
+    for(let i=0;i<4;i++)engine.frame();
+    assert.equal(engine.core.stopEmulator,1);
+  }
+  assert.throws(()=>validateGb(fixture(0,0x1c,1)),/type 0x1C/);
+});
+test('MBC3 RTC latches, RAM enable gate, halt/resume and 512-day rollover',()=>{
+  let t=1000;
+  const engine=createGbCore(fixture(0x80,0x10,6,3),{now:()=>t}),c=engine.core;
+  const select=reg=>c.memoryWrite(0x4000,reg);
+  const write=(reg,value)=>{select(reg);c.memoryWrite(0xa000,value);};
+  const read=reg=>{select(reg);return c.memoryRead(0xa000);};
+  const latch=()=>{c.memoryWrite(0x6000,0);c.memoryWrite(0x6000,1);};
+  assert.equal(read(8),0xff);c.memoryWrite(0,10);
+  write(8,59);write(9,59);write(10,23);write(11,255);write(12,1);
+  latch();assert.deepEqual([8,9,10,11,12].map(read),[59,59,23,255,1]);
+  t+=1000;assert.equal(read(8),59); // frozen latched value
+  c.memoryWrite(0x6000,1);assert.equal(read(8),59); // requires new 0->1
+  latch();assert.deepEqual([8,9,10,11,12].map(read),[0,0,0,0,128]);
+  write(12,0x40);t+=9000;latch();assert.deepEqual([read(8),read(12)],[0,64]);
+  write(12,0);t+=3500;latch();assert.equal(read(8),3);t+=500;latch();assert.equal(read(8),4);
+  write(3,0x5a);assert.equal(read(3),0x5a);assert.equal(read(8),4);
+  c.memoryWrite(0,0);assert.equal(read(8),255);assert.equal(read(3),255);
+});
+test('RTC-only MBC3 has no fictitious SRAM but RTC registers remain accessible',()=>{
+  let t=0;const c=createGbCore(fixture(0,0x0f,1,0),{now:()=>t}).core;
+  c.memoryWrite(0,10);c.memoryWrite(0x4000,0);c.memoryWrite(0xa000,77);assert.equal(c.memoryRead(0xa000),255);
+  c.memoryWrite(0x4000,8);c.memoryWrite(0xa000,10);t=6000;c.memoryWrite(0x6000,0);c.memoryWrite(0x6000,1);
+  assert.equal(c.memoryRead(0xa000),16);assert.equal(c.MBCRam.length,0);
+});
+test('actual production Worker accepts 2 MiB RTC cartridge with SGB enhancement', {timeout:12000},async()=>{
+  const b=fixture(0x80,0x10,6,3);b[0x146]=3;checksum(b);
+  const c=canvas(),m=new RuntimeManager();let terminated=0;
+  m.register(createGbAdapter({spawn:()=>{const w=worker();return {...w,terminate(){terminated++;return w.terminate();}}},schedule:()=>1,cancel:()=>{},timeoutMs:4000}));
+  await m.stageFile(new File([b],'rtc-enhanced.gbc'));
+  try{await m.start(c.surface);await m.pause();await m.step();assert.equal(c.frames.length,2);await m.stop();assert.equal(terminated,1);}
+  finally{if(['running','paused','error'].includes(m.snapshot.phase))await m.stop();}
 });
