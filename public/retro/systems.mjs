@@ -1,11 +1,11 @@
-import {isMdHeader} from './md-format.mjs';
+import {isMdHeader,deinterleaveSmd,MD_SMD_HEADER} from './md-format.mjs';
 const entries = [
   ['diagnostic','Diagnostic WarLike','Test local du gestionnaire',[]],
   ['nes','NES / Famicom','8 bits',['nes']],
   ['snes','Super Nintendo','16 bits',['sfc','smc']],
   ['gb','Game Boy / Color','Portable',['gb','gbc']],
   ['gba','Game Boy Advance','Portable',['gba']],
-  ['megadrive','Mega Drive / Genesis','16 bits',['md','gen','bin']],
+  ['megadrive','Mega Drive / Genesis','16 bits',['md','gen','bin','smd']],
   ['n64','Nintendo 64','3D',['n64','z64','v64']],
   ['ps1','PlayStation','3D',['cue','bin','iso','chd']],
   ['nds','Nintendo DS','Portable',['nds']],
@@ -26,6 +26,8 @@ export function detectHeader(bytes) {
   if (matches(bytes,[0x4e,0x45,0x53,0x1a])) return 'nes';
   if ([[0x80,0x37,0x12,0x40],[0x37,0x80,0x40,0x12],[0x40,0x12,0x37,0x80]].some(m=>matches(bytes,m))) return 'n64';
   if(bytes.length>=0x110&&isMdHeader(bytes))return 'megadrive';
+  // Interleaved .smd: copier header marker, then the cartridge header inside the first 16 KiB block.
+  if(bytes.length>=MD_SMD_HEADER+0x4000&&bytes[8]===0xaa&&bytes[9]===0xbb&&isMdHeader(deinterleaveSmd(bytes,1)))return 'megadrive';
   return null;
 }
 export async function inspectLocalFile(file) {
@@ -36,7 +38,7 @@ export async function inspectLocalFile(file) {
   }
   const extension = getExtension(file.name);
   if (['zip','7z','rar','gz'].includes(extension)) throw new Error('Les archives ne sont pas prises en charge dans ce lot.');
-  const headerLimit=['md','gen','bin'].includes(extension)?0x110:64;
+  const headerLimit=extension==='smd'?MD_SMD_HEADER+0x4000:['md','gen','bin'].includes(extension)?0x110:64;
   const bytes = new Uint8Array(await file.slice(0,headerLimit).arrayBuffer());
   if (!bytes.length || bytes.length > headerLimit) throw new Error('En-tête de fichier illisible.');
   const identified = detectHeader(bytes);

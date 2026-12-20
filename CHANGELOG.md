@@ -1,5 +1,14 @@
 # Historique
 
+## 0.11.0 - RETRO.04b
+
+- Mega Drive : SRAM « RA » (64 Kio max., octets pairs/impairs) sauvegardée sur l'appareil, restaurée avant démarrage ; EEPROM série refusée explicitement.
+- Persistance commune GB/MD (`save-store.mjs`) : clé SHA-256, verrou par ROM, conflit détecté, export/import `.wlmd.json`.
+- PAL/NTSC : en-tête, indice du nom de fichier parmi les régions déclarées, choix manuel ; page et Worker alignés.
+- Manettes 3 ou 6 boutons par port, deux manettes physiques par l'API Gamepad, protocole six boutons certifié.
+- Compatibilité : .smd entrelacé, jusqu'à 8 Mio (SSF2), en-tête « SEGA … », somme/plage/périphériques en avertissements ; 32X et Mega-CD refusés.
+- 96 tests Node ; Chromium 158 : 12 scénarios dont SRAM après rechargement, manette simulée, PAL/NTSC, CSP et réseau.
+
 ## 0.10.1 - RETRO.03c
 
 - SNES : en-tête copieur de 512 octets accepté et retiré avant le moteur.

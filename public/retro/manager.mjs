@@ -1,10 +1,13 @@
 import {MAX_SAVE_BYTES} from './gb-save.mjs';
+import {MAX_MD_SAVE_BYTES} from './md-save.mjs';
+// Systems whose cartridges keep battery saves on this device.
+export const SAVE_SYSTEMS=Object.freeze({gb:{label:'Game Boy',maxBytes:MAX_SAVE_BYTES},megadrive:{label:'Mega Drive',maxBytes:MAX_MD_SAVE_BYTES}});
 import { SYSTEMS, findSystem, inspectLocalFile } from './systems.mjs';
 const methods = ['start','pause','resume','step','stop','dispose'];
 const currentStates = new Set(['running','paused']);
 export class RuntimeManager {
-  #adapters = new Map(); #file = null; #backup = null; #runtime = null; #busy = false; #listeners = new Set();
-  #state = { phase:'idle', systemId:'diagnostic', file:null, error:null, backup:false, save:null };
+  #adapters = new Map(); #file = null; #backup = null; #runtime = null; #busy = false; #listeners = new Set(); #options = {};
+  #state = { phase:'idle', systemId:'diagnostic', file:null, error:null, backup:false, save:null, details:null, options:{} };
   register(adapter) {
     if (!adapter || !findSystem(adapter.systemId) || typeof adapter.create !== 'function') throw new TypeError('Adaptateur invalide.');
     if (this.#adapters.has(adapter.systemId)) throw new Error('Adaptateur déjà enregistré.');
@@ -22,7 +25,7 @@ export class RuntimeManager {
   selectSystem(systemId) {
     this.#available();
     if (!findSystem(systemId)) throw new Error('Système inconnu.');
-    this.#backup=null;this.#set({systemId,error:null,phase:'idle',backup:false,save:null});
+    this.#backup=null;this.#set({systemId,error:null,phase:'idle',backup:false,save:null,details:null});
   }
   async stageFile(file) {
     this.#available(); this.#busy=true; this.#emit();
@@ -35,11 +38,18 @@ export class RuntimeManager {
       this.#set({error:error.message}); throw error;
     } finally { this.#busy=false; this.#emit(); }
   }
+  // Per-system session options (Mega Drive: region and pad types), applied at the next start.
+  setOptions(options) {
+    this.#available();
+    if(!options||typeof options!=='object')throw new TypeError('Options invalides.');
+    this.#options={...options};this.#set({options:Object.freeze({...options}),error:null});
+  }
   clearFile() { this.#available(); this.#file=null; this.#backup=null; this.#set({file:null,error:null,backup:false,save:null}); }
   async stageBackup(file){
     this.#available();
-    if(this.#state.systemId!=='gb'||!this.#state.file?.candidates.includes('gb'))throw Error('Choisis d’abord une ROM Game Boy.');
-    if(!file||file.size<1||file.size>MAX_SAVE_BYTES)throw Error('Fichier de sauvegarde invalide (220 Kio maximum).');
+    const id=this.#state.systemId,kind=SAVE_SYSTEMS[id];
+    if(!kind||!this.#state.file?.candidates.includes(id))throw Error('Choisis d’abord une ROM Game Boy ou Mega Drive.');
+    if(!file||file.size<1||file.size>kind.maxBytes)throw Error('Fichier de sauvegarde invalide ('+Math.floor(kind.maxBytes/1024)+' Kio maximum).');
     this.#busy=true;this.#emit();
     try{this.#backup=await file.text();this.#set({backup:true,error:null});}
     finally{this.#busy=false;this.#emit();}
@@ -73,11 +83,11 @@ export class RuntimeManager {
         if(this.#runtime!==runtime||this.#busy||!currentStates.has(this.#state.phase))return;
         this.#operate(['running','paused'],'error',()=>{throw error;},true).catch(()=>{});
       };
-      this.#set({save:null});
-      runtime=await adapter.create({surface,backup:this.#backup,onSaveStatus:save=>this.#set({save}),file:id==='diagnostic'?null:this.#file,metadata:id==='diagnostic'?null:this.#state.file,onFault});
+      this.#set({save:null,details:null});
+      runtime=await adapter.create({surface,backup:this.#backup,onSaveStatus:save=>this.#set({save}),file:id==='diagnostic'?null:this.#file,metadata:id==='diagnostic'?null:this.#state.file,onFault,options:id==='megadrive'?this.#options:{}});
       this.#runtime=runtime;
       if (!runtime || methods.some(m=>typeof runtime[m]!=='function')) throw new Error('Contrat de moteur incomplet.');
-      await runtime.start();this.#backup=null;this.#set({backup:false});
+      await runtime.start();this.#backup=null;this.#set({backup:false,details:runtime.details&&typeof runtime.details==='object'?Object.freeze({...runtime.details}):null});
     },true);
   }
   pause() { return this.#operate(['running'],'paused',()=>this.#runtime.pause(),true); }

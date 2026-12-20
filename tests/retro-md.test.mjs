@@ -19,11 +19,13 @@ test('MD strict raw cartridge validation, region selection and rejection of unsu
     assert.equal(details.sampleRate,pal?MD_PAL_AUDIO_RATE:MD_NTSC_AUDIO_RATE);
     assert.equal(details.frameMs,pal?MD_PAL_FRAME_MS:MD_NTSC_FRAME_MS);
   }
-  for(const b of [new Uint8Array(32767),new Uint8Array(32768),new Uint8Array(4*1024*1024+2),mdFixture({region:'?'})])assert.throws(()=>validateMd(b));
-  const edits=[
-    [0x100,0x58,/en-tête/],[0x1b0,0x52,/SRAM/],[0x190,0x4d,/manette/],
-    [0x1a7,0x00,/plage/],[0x07,0x01,/vecteurs/],[0,0x01,/vecteurs/],[0x200,0x00,/contrôle/]
-  ];
+  for(const b of [new Uint8Array(32767),new Uint8Array(32768),new Uint8Array(4*1024*1024+2),mdFixture().fill(0,4,8)])assert.throws(()=>validateMd(b));
+  assert.match(validateMd(mdFixture({region:'?'})).warnings.join(),/Aucune région/);
+  const edits=[[0x100,0x58,/en-tête/],[0x07,0x01,/vecteurs/],[0x01,0x10,/vecteurs/]];
+  // Fields the console itself never checks are reported, not fatal (RETRO.04b).
+  for(const [offset,value,re] of [[0x1b0,0x52,/non standard/],[0x190,0x4d,/manette standard/],[0x1a7,0x00,/Plage/],[0x200,0x00,/contrôle/]]){
+    const b=mdFixture();b[offset]=value;assert.match(validateMd(b).warnings.join(' '),re);
+  }
   for(const [offset,value,re] of edits){const b=mdFixture();b[offset]=value;assert.throws(()=>validateMd(b),re);}
 });
 test('MD header identifies a .bin without confusing it with PS1 or arcade; bounded read',async()=>{
