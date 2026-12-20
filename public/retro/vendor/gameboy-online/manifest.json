@@ -1,0 +1,19 @@
+{
+  "name": "GameBoy-Online",
+  "source": "https://github.com/taisel/GameBoy-Online",
+  "commit": "47f9f638a8a9445aaa75050f634e437baa34aae0",
+  "upstreamPath": "js/GameBoyCore.js",
+  "upstreamGitBlob": "22b0f3b3101c5e95d4d78009aa59456b46cd54ca",
+  "upstreamSha256": "cba12ea0a21628f5e57b655446cbef705785ca89e8223df3296db763044915d6",
+  "license": "MIT",
+  "changes": [
+    "ES module export and fixed Worker settings",
+    "HRAM initial state zeroed to remove boot-derived data (BIOS arrays remain empty)",
+    "Disabled legacy DOM/canvas and audio-bridge methods; Worker reads native frame bytes",
+    "Faults throw; logging disabled except errors"
+  ],
+  "sha256": {
+    "core.mjs": "c012139574e4a1a389bab0c0afe2e2e9b6ac8ecda00467e080b79bac5604390c",
+    "LICENSE": "bc3454f71c85138f8246b00da2308455089144d48045fc8c1737ea238047924c"
+  }
+}

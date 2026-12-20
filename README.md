@@ -20,11 +20,11 @@ Tests Node : validation des fiches, import, isolation des données publiques. Le
 
 Les règles du dépôt sont dans `AGENTS.md`.
 
-## WarLike Retro Gaming (RETRO.02b, 0.4.0)
+## WarLike Retro Gaming (RETRO.02c, 0.5.0)
 
-L'espace local `/retro/` exécute les premiers programmes NES localement, sans serveur ni dépendance réseau. Le registre expose les systèmes prévus et leur disponibilité réelle. Le contrat d'adaptateur permet de démarrer, mettre en pause, reprendre, avancer d'une image, arrêter et libérer un runtime. Un diagnostic Canvas 2D original valide ce cycle. Aucune ROM commerciale ni compatibilité avec un jeu commercial n'est certifiée. Les systèmes non installés ne peuvent pas démarrer.
+L'espace local `/retro/` exécute les premiers programmes NES et Game Boy / Color localement, sans serveur ni dépendance réseau. Le registre expose les systèmes prévus et leur disponibilité réelle. Le contrat d'adaptateur permet de démarrer, mettre en pause, reprendre, avancer d'une image, arrêter et libérer un runtime. Un diagnostic Canvas 2D original valide ce cycle. Aucune ROM commerciale ni compatibilité avec un jeu commercial n'est certifiée. Les systèmes non installés ne peuvent pas démarrer.
 
-L'importation lit au maximum 64 octets d'en-tête (fichier de 1 Gio maximum) et conserve le fichier seulement dans la session locale, sans réseau ni stockage permanent. NES et N64 ont des signatures reconnues ; pour les autres familles l'extension n'est qu'un indice, pas une validation. Les fichiers inconnus, archives et contradictions détectées sont refusés. RETRO.02 charge les octets d'une ROM NES uniquement dans un Web Worker dédié, après validation supplémentaire.
+L'importation lit au maximum 64 octets d'en-tête (fichier de 1 Gio maximum) et conserve le fichier seulement dans la session locale, sans réseau ni stockage permanent. NES et N64 ont des signatures reconnues ; pour les autres familles l'extension n'est qu'un indice, pas une validation. Les fichiers inconnus, archives et contradictions détectées sont refusés. RETRO.02 charge les octets d'une ROM NES ou Game Boy uniquement dans un Web Worker dédié, après validation supplémentaire.
 
 ### RETRO.02a–b — NES / Famicom
 
@@ -45,4 +45,14 @@ Image native 256 × 240, cadence cible 60 images/s selon l'appareil, clavier (fl
 
 Certification locale : le test Node worker_threads exécute la source JSNES dans le protocole Worker de production, avec une ROM 6502 originale synthétique générée uniquement dans les tests. Les tests vérifient les images, le changement de palette par la touche A, la commutation de banques, le démarrage des six mappers, la génération PCM par une ROM de tonalité originale, la file Web Audio simulée, les opérations et la libération ; ils ne valident pas Chromium ni une ROM commerciale. La CSP n'a pas été modifiée. Note : aucune certification visuelle navigateur dans cet environnement (Chromium indisponible).
 
-RETRO.02c : intégrer les moteurs Game Boy / Color séparément, sous réserve de licence, de sécurité et de certification. RETRO.03 et suivants : intégrer les autres moteurs ouverts avec les mêmes garanties, par étapes. Le stockage de sauvegardes, les manettes, l'intégration WarLike PC et les outils d'analyse LAB restent à faire. Aucune modification du Worker privé, de la CSP, des déploiements ou de la facturation.
+### RETRO.02c — Game Boy / Game Boy Color
+
+Moteur GameBoy-Online de Grant Galitz (MIT), épinglé à la révision `47f9f638a8a9445aaa75050f634e437baa34aae0`. Le port Worker modifie uniquement le cœur amont : export ES module, paramètres privés, neutralisation de l'ancienne interface DOM et du pont audio, mise à zéro de la HRAM au démarrage (aucune donnée graphique issue d'un démarrage de console). Les tableaux BIOS restent vides et leur chargement est désactivé. Attribution, empreintes et liste des modifications dans `public/retro/vendor/gameboy-online/manifest.json`. Aucun BIOS, jeu, logo, téléchargement ou serveur de ROM fourni.
+
+Modes GB monochrome et GBC par l'en-tête (0x80/0xC0 pour GBC), contrôle de somme d'en-tête et taille exacte ; 32 à 512 Kio. ROM seule (type 0, 32 Kio) et MBC1 (types 1, 2, 3, RAM 0/8/32 Kio uniquement selon le type). RAM batterie volatile, aucune sauvegarde durable. SGB, autres MBC, RTC, rumble, liaison série entre machines et audio GB restent hors périmètre.
+
+Image 160 × 144, une itération de 70 224 cycles à 4 194 304 Hz (~59,73 Hz), mêmes touches que NES, pause, pas d'une image (une itération locale), reprise, arrêt et timeout. Le rendu peut rester identique quand la ROM ne modifie pas l'écran ou éteint le LCD. Le transport Worker de RETRO.02b est mutualisé sans relâcher la CSP ou changer le moteur NES.
+
+Certification Node : programmes originaux sans données graphiques fournies, modes GB/GBC, palette qui change par entrée clavier, MBC1 (commutation ROM/RAM), nettoyage Worker et régression NES. Les tests ne certifient pas les jeux commerciaux, la précision exhaustive du matériel, ni Chromium. Le site conserve l'isolement du Game Design privé et n'engage aucun coût supplémentaire.
+
+Suite : RETRO.02d (audio GB, MBC additionnels et certification navigateur), puis les autres consoles. RETRO.03 et suivants : intégrer les autres moteurs ouverts avec les mêmes garanties, par étapes. Le stockage de sauvegardes, les manettes, l'intégration WarLike PC et les outils d'analyse LAB restent à faire. Aucune modification du Worker privé, de la CSP, des déploiements ou de la facturation.
