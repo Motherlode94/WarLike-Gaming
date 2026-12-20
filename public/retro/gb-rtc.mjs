@@ -1,7 +1,13 @@
 // MBC3 RTC, independent of the legacy core's wall-clock implementation.
 // Protocol reference: https://gbdev.io/pandocs/MBC3.html
-// Session-local clock; no browser storage or network.
+// No browser storage or network. Persist only the live clock, not the latch.
 const DAY=86400,PERIOD=512*DAY;
+export function validateRtcState(state){
+  if(!state||!Number.isInteger(state.seconds)||state.seconds<0||state.seconds>=PERIOD||
+     !Number.isFinite(state.fraction)||state.fraction<0||state.fraction>=1000||
+     typeof state.halted!=='boolean'||typeof state.carry!=='boolean')throw Error('Horloge RTC de sauvegarde invalide.');
+  return {seconds:state.seconds,fraction:state.fraction,halted:state.halted,carry:state.carry};
+}
 export function createGbRtc({now=()=>performance.now()}={}){
   let seconds=0,last=now(),fraction=0,halted=false,carry=false,latchValue=255,latched=null;
   function sync(){
@@ -41,5 +47,17 @@ export function createGbRtc({now=()=>performance.now()}={}){
     const days=r[3]+((r[4]&1)<<8);
     seconds=days*DAY+r[2]*3600+r[1]*60+r[0];
   }
-  return {sync,latch,read,write};
+  function snapshot(){sync();return {seconds,fraction,halted,carry};}
+  function restore(state,elapsed=0){
+    const value=validateRtcState(state);
+    if(!Number.isSafeInteger(elapsed)||elapsed<0)throw Error('Durée RTC invalide.');
+    ({seconds,fraction,halted,carry}=value);
+    if(!halted){
+      const remainder=fraction+elapsed%1000;
+      seconds+=Math.floor(elapsed/1000)+Math.floor(remainder/1000);fraction=remainder%1000;
+      if(seconds>=PERIOD){carry=true;seconds%=PERIOD;}
+    }
+    last=now();latched=null;latchValue=255;
+  }
+  return {sync,latch,read,write,snapshot,restore};
 }

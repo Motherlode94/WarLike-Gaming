@@ -21,5 +21,5 @@ export function validateGb(bytes){
   if(!boardOk)throw Error('Cartouche non prise en charge : type 0x'+type.toString(16).padStart(2,'0').toUpperCase()+', code ROM 0x'+size.toString(16)+', code RAM 0x'+ram.toString(16)+'. ROM seule, MBC1/2/3 (RTC inclus) ou MBC5 sans rumble.');
   if(![0,3].includes(bytes[0x146]))throw Error('Indicateur Super Game Boy invalide.');
   const mode=flag===0x80||flag===0xc0?'gbc':'gb';
-  return {mode,type,romBytes:bytes.length,ramBytes,rtc:[0x0f,0x10].includes(type),sgbEnhanced:bytes[0x146]===3};
+  return {mode,type,romBytes:bytes.length,ramBytes,battery:[3,6,0x0f,0x10,0x13,0x1b].includes(type),rtc:[0x0f,0x10].includes(type),sgbEnhanced:bytes[0x146]===3};
 }

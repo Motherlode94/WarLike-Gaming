@@ -1,5 +1,13 @@
 # Historique
 
+## 0.10.0 - RETRO.SAVE.01
+
+- SRAM et RTC persistantes pour les cartouches Game Boy avec pile ; clés par SHA-256, aucune ROM stockée.
+- Checkpoints périodiques et manuels, restauration avant exécution, export/import JSON versionné avec confirmation.
+- Verrou exclusif par ROM entre onglets, conflit/quota signalés ; lecture seule et export si stockage indisponible.
+- RTC hors session, conservation du halt/carry ; pas de snapshot complet ni de synchronisation distante.
+- 85 tests Node réussis ; Chromium : 7 sessions de régression et sauvegarde/restauration après rechargement, isolation multi-onglet, téléchargement et import réels ; zéro violation CSP, erreur JavaScript ou requête externe.
+
 ## 0.9.0 - RETRO.04a
 
 - mdcore MIT traduit en JavaScript par Binaryen 132, sans runtime WASM, BIOS ou changements CSP.

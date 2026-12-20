@@ -4,10 +4,10 @@ export function createWorkerAdapter(config,{
   now=()=>performance.now(),timeoutMs=2000,audioFactory=()=>null
 }={}) {
   const {systemId,label,width,height,minBytes,maxBytes,validate,buttons,frameMs}=config;
-  return {systemId,requiresFile:true,async create({surface,file,onFault=()=>{}}) {
+  return {systemId,requiresFile:true,async create({surface,file,onFault=()=>{},backup=null,onSaveStatus=()=>{}}) {
     if(!file||file.size<minBytes||file.size>maxBytes)throw Error('Choisis une ROM locale '+label+' valide.');
     // Open Web Audio in the initiating user gesture, before awaiting ROM I/O.
-    let audio=null,worker,ctx,image,bytes,cadence=frameMs;
+    let audio=null,worker,ctx,image,bytes,save=null,cadence=frameMs;
     try{audio=audioFactory();}catch{/* Audio unavailable: emulation remains functional. */}
     try{
       bytes=new Uint8Array(await file.arrayBuffer());const details=validate(bytes);
@@ -15,9 +15,10 @@ export function createWorkerAdapter(config,{
         if(!Number.isFinite(timing.frameMs)||timing.frameMs<=0)throw Error("Cadence du moteur invalide.");
         cadence=timing.frameMs;audio?.setSampleRate?.(timing.sampleRate);
       }
+      if(config.prepareSave)save=await config.prepareSave({bytes,details,backup,onStatus:onSaveStatus});
       ctx=surface?.getContext('2d');if(!ctx)throw Error('Canvas 2D indisponible.');
       image=ctx.createImageData(width,height);worker=spawn();
-    }catch(error){audio?.close();throw error;}
+    }catch(error){save?.dispose();audio?.close();throw error;}
     let seq=0,request=null,running=false,disposed=false,timer=null,inFlight=null,frame=0;
     const held=new Set();
     function finish(error,data) {
@@ -43,16 +44,18 @@ export function createWorkerAdapter(config,{
     function keyup(e){if(!held.has(e.code))return;e.preventDefault();held.delete(e.code);input(buttons[e.code],false);}
     function dispose(){
       if(disposed)return;running=false;if(timer!==null)cancel(timer);timer=null;
-      held.clear();disposed=true;audio?.close();worker.terminate();finish(Error('Moteur '+label+' arrêté.'));
+      held.clear();disposed=true;save?.dispose();audio?.close();worker.terminate();finish(Error('Moteur '+label+' arrêté.'));
       surface.removeEventListener('keydown',keydown);surface.removeEventListener('keyup',keyup);surface.removeEventListener('blur',release);
     }
     try{
-      await ask('load',{bytes:bytes.buffer},[bytes.buffer]);
+      await ask('load',{bytes:bytes.buffer,...save?.load},[bytes.buffer]);
       surface.width=width;surface.height=height;surface.dataset.frame='0';
       surface.addEventListener('keydown',keydown);surface.addEventListener('keyup',keyup);surface.addEventListener('blur',release);
     }catch(error){dispose();throw error;}
     async function draw(){
-      const msg=await ask('frame');if(!(msg.pixels instanceof ArrayBuffer)||msg.pixels.byteLength!==width*height*4)throw Error('Image '+label+' invalide.');
+      const checkpoint=Boolean(save&&(frame+1)%60===0);
+      const msg=await ask('frame',checkpoint?{checkpoint:true}:{});
+      if(checkpoint)save.checkpoint(msg.save);if(!(msg.pixels instanceof ArrayBuffer)||msg.pixels.byteLength!==width*height*4)throw Error('Image '+label+' invalide.');
       image.data.set(new Uint8ClampedArray(msg.pixels));ctx.putImageData(image,0,0);
       surface.dataset.frame=String(++frame);
       if(running){try{audio?.push(msg.audio);}catch{/* Audio must not stop video. */}}
@@ -63,8 +66,14 @@ export function createWorkerAdapter(config,{
           inFlight=null;running=false;dispose();onFault(error);
         });},delay);
     }
-    async function pause(){running=false;audio?.flush();if(timer!==null)cancel(timer);timer=null;release();if(inFlight)await inFlight;}
+    async function suspend(){running=false;audio?.flush();if(timer!==null)cancel(timer);timer=null;release();if(inFlight)await inFlight;}
+    async function checkpoint(){return save.checkpoint((await ask('checkpoint')).save);}
+    async function pause(){await suspend();if(save)await checkpoint();}
+    async function saveNow(){
+      const wasRunning=running;await suspend();
+      try{return await checkpoint();}finally{if(wasRunning&&!disposed)resume();}
+    }
     function resume(){if(disposed||running)return;running=true;audio?.unlock();surface.focus?.();queue(0);}
-    return {async start(){await draw();resume();},pause,resume,step:draw,async stop(){try{await pause();}finally{dispose();ctx.clearRect(0,0,width,height);surface.dataset.frame='0';}},dispose};
+    return {async start(){await draw();resume();},pause,resume,step:draw,...(save?{saveNow}:{}),async stop(){try{await pause();}finally{dispose();ctx.clearRect(0,0,width,height);surface.dataset.frame='0';}},dispose};
   }};
 }

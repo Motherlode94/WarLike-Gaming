@@ -44,7 +44,7 @@ const render=state=>{
     button.setAttribute('aria-pressed',String(s.id===state.systemId));button.disabled=state.busy||active;
   }
   $('selected-title').textContent=selected.label;
-  $('selected-detail').textContent=selected.installed?({diagnostic:'Test du gestionnaire, pas un émulateur.',nes:'JSNES 2.0.0 · NTSC · vidéo, audio et clavier.',gb:'GameBoy-Online · GB / Color, mode automatique · vidéo, audio, clavier et RTC MBC3. Sauvegardes volatiles.',snes:'SnesJs · LoROM/HiROM NTSC · vidéo, audio et SRAM volatile · expérimental.',megadrive:'mdcore 0.1.0 · cartouches ROM seule PAL/NTSC · vidéo, audio et clavier.'}[selected.id]):'Aucun moteur installé pour ce système.';
+  $('selected-detail').textContent=selected.installed?({diagnostic:'Test du gestionnaire, pas un émulateur.',nes:'JSNES 2.0.0 · NTSC · vidéo, audio et clavier.',gb:'GameBoy-Online · GB / Color, mode automatique · vidéo, audio, clavier et RTC MBC3. Sauvegardes locales pour les cartouches avec pile.',snes:'SnesJs · LoROM/HiROM NTSC · vidéo, audio et SRAM volatile · expérimental.',megadrive:'mdcore 0.1.0 · cartouches ROM seule PAL/NTSC · vidéo, audio et clavier.'}[selected.id]):'Aucun moteur installé pour ce système.';
   $('phase').textContent=state.busy?'Opération en cours':({idle:'Prêt',running:'En cours',paused:'En pause',error:'Erreur'})[state.phase];
   $('start').disabled=state.busy||active||!selected.installed||(selected.id!=='diagnostic'&&!state.file?.candidates.includes(selected.id));
   $('pause').disabled=state.busy||state.phase!=='running';
@@ -53,6 +53,13 @@ const render=state=>{
   $('stop').disabled=state.busy||(!active&&state.phase!=='error');
   $('clear').disabled=state.busy||active||!state.file;
   $('file').disabled=state.busy||active;
+  $('save-controls').hidden=selected.id!=='gb';
+  $('save-now').disabled=state.busy||!active||!state.save?.writable;
+  $('save-export').disabled=state.busy||!active||!state.save?.available;
+  $('save-import').disabled=state.busy||active||!state.file?.candidates.includes('gb');
+  $('save-clear').disabled=state.busy||active||!state.backup;
+  $('save-status').textContent=state.backup?'Sauvegarde à importer au prochain démarrage (après vérification de la ROM).':state.save?.message||'Sauvegarde automatique après démarrage d’une cartouche avec pile.';
+  if(!state.backup)$('save-import').value='';
   $('game-controls').hidden=!['nes','gb','snes','megadrive'].includes(selected.id)||!selected.installed;
   $('game-controls').textContent=selected.id==='megadrive'?'Clavier : flèches · X (A) · Z (B) · C (C) · Q (X) · W (Y) · E (Z) · Entrée (Start) · Maj droite (Mode). Clique sur l’écran pour jouer.':selected.id==='snes'?'Clavier : flèches · X (A) · Z (B) · S (X) · A (Y) · Q (L) · E (R) · Entrée (Start) · Maj droite (Select). Clique sur l’écran pour jouer.':'Clavier : flèches · X (A) · Z (B) · Entrée (Start) · Maj droite (Select). Clique sur l’écran pour jouer.';
   $('audio-controls').hidden=!['nes','gb','snes','megadrive'].includes(selected.id)||!selected.installed;
@@ -75,4 +82,16 @@ $('file').addEventListener('change',()=>run(async()=>{
   try{await manager.stageFile(file);}
   catch(e){$('file').value='';throw e;}
 }));
+$('save-now').addEventListener('click',()=>run(()=>manager.saveNow()));
+$('save-export').addEventListener('click',()=>run(async()=>{
+  const text=await manager.saveNow(),url=URL.createObjectURL(new Blob([text],{type:'application/json'}));
+  const link=document.createElement('a');link.href=url;link.download='warlike-gb-'+JSON.parse(text).romSha256.slice(0,12)+'.wlgb.json';
+  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}));
+$('save-import').addEventListener('change',()=>run(async()=>{
+  const file=$('save-import').files[0];if(!file)return;
+  if(!window.confirm('Importer cette sauvegarde au prochain démarrage ? Elle remplacera la progression locale de cette ROM si l’écriture est disponible. Exporte d’abord ta sauvegarde actuelle si nécessaire.')){$('save-import').value='';return;}
+  try{await manager.stageBackup(file);}catch(e){$('save-import').value='';throw e;}
+}));
+$('save-clear').addEventListener('click',()=>run(()=>manager.clearBackup()));
 window.addEventListener('pagehide',()=>{if(['running','paused','error'].includes(manager.snapshot.phase)&&!manager.snapshot.busy)manager.stop().catch(()=>{});});
