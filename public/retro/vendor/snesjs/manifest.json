@@ -1,0 +1,23 @@
+{
+  "name": "SnesJs",
+  "upstream": "https://github.com/angelo-wf/SnesJs",
+  "upstreamTree": "b904fdb63be15dc0470b69091622ba5b1bde7275",
+  "license": "MIT",
+  "sourceGitBlobs": {
+    "snes/cpu.js": "5312e83cbdd863be368bcc56e7d94342efdc20a1",
+    "snes/pipu.js": "03bf6100b46a422e7cee9dc24c25d5a121b6817b",
+    "snes/cart.js": "6eb3ac9f166ec3c977224522375b3b29f94c5aa5",
+    "snes/snes.js": "76985dc7100b927a619b57a21cd18a4b217e1171",
+    "LICENSE.txt": "f49e9eaf6089e7f6b2833fe8f318ebb38a437fa2"
+  },
+  "modifications": [
+    "Concatenate CPU, PPU, cartridge and system in an ES module; declare CPU in module scope, local helper functions, suppress ROM header logs; unknown CPU instructions raise errors.",
+    "Declare loadRom header in module scope.",
+    "Exclude APU/SPC/DSP and any IPL firmware; fail explicitly on audio-port access.",
+    "Do not allocate inaccessible SRAM for ROM-only cartridges."
+  ],
+  "sha256": {
+    "core.mjs": "bdfe930951b473f6d161582e51ab18a59f5a3b0f6772f830b992460950ccc765",
+    "LICENSE": "1bef1bdb32003348405a8ca1c10ef56a2102e2bac52c083d282bd632b57ca852"
+  }
+}

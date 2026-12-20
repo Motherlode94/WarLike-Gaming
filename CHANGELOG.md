@@ -1,5 +1,12 @@
 # Historique
 
+## 0.7.0 - RETRO.03a
+
+- SnesJs MIT auto-hébergé et adapté à un module Worker, sans APU/SPC/DSP ni firmware IPL.
+- SNES expérimentale : LoROM lente NTSC ROM seule, contrôle des sommes, vidéo et clavier 12 boutons.
+- Accès APU refusé explicitement ; test original 65C816, banque ROM, cycle de vie et isolation.
+- HiROM, SRAM, PAL, son, jeux commerciaux et navigateur non certifiés.
+
 ## 0.6.0 - RETRO.02d
 
 - APU GB/GBC stéréo et file Web Audio bornée au taux natif (44 151 Hz), sans pont audio hérité.
