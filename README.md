@@ -19,3 +19,11 @@ GD.02 : import contrôlé des métadonnées Engine, historique des révisions et
 Tests Node : validation des fiches, import, isolation des données publiques. Le déploiement et les tests d'intégration sur un véritable Durable Object restent à effectuer.
 
 Les règles du dépôt sont dans `AGENTS.md`.
+
+## WarLike Retro Gaming (RETRO.01, 0.2.0)
+
+L'espace local `/retro/` prépare les prochains moteurs d'émulation sans serveur ni nouvelles dépendances. Le registre expose les systèmes prévus et leur disponibilité réelle. Le contrat d'adaptateur permet de démarrer, mettre en pause, reprendre, avancer d'une image, arrêter et libérer un runtime. Un diagnostic Canvas 2D original valide ce cycle ; aucune console ni ROM commerciale n'est fournie, et aucune compatibilité de jeu n'est certifiée. Les systèmes non installés ne peuvent pas démarrer.
+
+L'importation lit au maximum 64 octets d'en-tête (fichier de 1 Gio maximum) et conserve le fichier seulement dans la session locale, sans réseau ni stockage permanent. NES et N64 ont des signatures reconnues ; pour les autres familles l'extension n'est qu'un indice, pas une validation. Les fichiers inconnus, archives et contradictions détectées sont refusés. Aucun contenu n'est exécuté par RETRO.01.
+
+RETRO.02 et suivants : intégrer des moteurs ouverts, en versions épinglées et auto-hébergées, avec leurs licences, un jeu d'essai autorisé et des tests réels de compatibilité. Le stockage de sauvegardes, les manettes, l'intégration WarLike PC et les outils d'analyse LAB restent à faire. Aucune modification du Worker privé, de la CSP, des déploiements ou de la facturation.
