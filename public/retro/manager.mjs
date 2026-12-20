@@ -53,15 +53,20 @@ export class RuntimeManager {
     if (!adapter) throw new Error('Moteur non installé. Aucun jeu ne peut être exécuté.');
     if (id!=='diagnostic' && (!this.#file || !this.#state.file?.candidates.includes(id))) throw new Error('Sélectionne un fichier associé à ce système.');
     return this.#operate(['idle','error'],'running',async ()=>{
-      const runtime=await adapter.create({surface,file:id==='diagnostic'?null:this.#file,metadata:id==='diagnostic'?null:this.#state.file});
+      let runtime;
+      const onFault=error=>{
+        if(this.#runtime!==runtime||this.#busy||!currentStates.has(this.#state.phase))return;
+        this.#operate(['running','paused'],'error',()=>{throw error;},true).catch(()=>{});
+      };
+      runtime=await adapter.create({surface,file:id==='diagnostic'?null:this.#file,metadata:id==='diagnostic'?null:this.#state.file,onFault});
       this.#runtime=runtime;
       if (!runtime || methods.some(m=>typeof runtime[m]!=='function')) throw new Error('Contrat de moteur incomplet.');
       await runtime.start();
     },true);
   }
-  pause() { return this.#operate(['running'],'paused',()=>this.#runtime.pause()); }
-  resume() { return this.#operate(['paused'],'running',()=>this.#runtime.resume()); }
-  step() { return this.#operate(['paused'],'paused',()=>this.#runtime.step()); }
+  pause() { return this.#operate(['running'],'paused',()=>this.#runtime.pause(),true); }
+  resume() { return this.#operate(['paused'],'running',()=>this.#runtime.resume(),true); }
+  step() { return this.#operate(['paused'],'paused',()=>this.#runtime.step(),true); }
   stop() {
     return this.#operate(['running','paused','error'],'idle',async ()=>{
       const runtime=this.#runtime;
