@@ -1,8 +1,8 @@
 import {NES_AUDIO_RATE,MAX_AUDIO_FLOATS} from './nes-format.mjs';
 const BLOCK_LEAD=0.045,MAX_LEAD=0.18,MAX_SOURCES=12,PLAYBACK_GAIN=0.45;
-export function createNesAudio({
+export function createPcmAudio({
   AudioContextClass=globalThis.AudioContext||globalThis.webkitAudioContext,
-  muted=false,onStatus=()=>{}
+  muted=false,onStatus=()=>{},sampleRate=NES_AUDIO_RATE,maxAudioFloats=MAX_AUDIO_FLOATS
 }={}){
   let context=null,gain=null,closed=false,next=0;
   const sources=new Set();
@@ -28,9 +28,9 @@ export function createNesAudio({
   }
   function push(buffer){
     if(closed||muted||!context||context.state!=='running')return false;
-    if(!(buffer instanceof ArrayBuffer)||buffer.byteLength%8!==0||buffer.byteLength>MAX_AUDIO_FLOATS*4||buffer.byteLength===0)return false;
+    if(!(buffer instanceof ArrayBuffer)||buffer.byteLength%8!==0||buffer.byteLength>maxAudioFloats*4||buffer.byteLength===0)return false;
     if(sources.size>=MAX_SOURCES||next-context.currentTime>MAX_LEAD)return false;
-    const pcm=new Float32Array(buffer),n=pcm.length/2,samples=context.createBuffer(2,n,NES_AUDIO_RATE);
+    const pcm=new Float32Array(buffer),n=pcm.length/2,samples=context.createBuffer(2,n,sampleRate);
     // Clamp to the documented PCM range; invalid floats become silence.
     for(let c=0;c<2;c++){const dest=samples.getChannelData(c);for(let i=0;i<n;i++){const value=pcm[i*2+c];dest[i]=Number.isFinite(value)?Math.max(-1,Math.min(1,value)):0;}}
     const source=context.createBufferSource();source.buffer=samples;source.connect(gain);sources.add(source);
@@ -45,3 +45,5 @@ export function createNesAudio({
   }
   return {push,flush,setMuted,unlock,close};
 }
+
+export function createNesAudio(options={}){return createPcmAudio(options);}

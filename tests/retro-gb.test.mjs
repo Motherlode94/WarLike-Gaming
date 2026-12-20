@@ -4,8 +4,8 @@ import {Worker} from 'node:worker_threads';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {createGbCore} from '../public/retro/gb-core-host.mjs';
-import {createGbAdapter} from '../public/retro/gb-adapter.mjs';
-import {validateGb,GB_WIDTH,GB_HEIGHT,MAX_GB_BYTES} from '../public/retro/gb-format.mjs';
+import {createGbAdapter,createGbAudio} from '../public/retro/gb-adapter.mjs';
+import {validateGb,GB_WIDTH,GB_HEIGHT,MAX_GB_BYTES,GB_AUDIO_RATE,GB_MAX_AUDIO_FLOATS} from '../public/retro/gb-format.mjs';
 import {RuntimeManager} from '../public/retro/manager.mjs';
 
 // Original programs, no logo or commercial content. The DMG/CGB each change
@@ -40,7 +40,7 @@ const digest=buffer=>createHash('sha256').update(new Uint8Array(buffer)).digest(
 test('validates GB/GBC mode, header checksum, exact size and supported cartridge types',()=>{
   assert.equal(validateGb(fixture(0)).mode,'gb');assert.equal(validateGb(fixture(0x80)).mode,'gbc');assert.equal(validateGb(fixture(0xc0)).mode,'gbc');
   assert.equal(validateGb(fixture(0,3,2,3)).ramBytes,32768);
-  for(const invalid of [new Uint8Array(10),new Uint8Array(MAX_GB_BYTES+1),fixture().slice(0,30000),fixture(0,0x19,1),fixture(0,1,1,3),fixture(0,0,1),fixture(0,3,1,0)])assert.throws(()=>validateGb(invalid));
+  for(const invalid of [new Uint8Array(10),new Uint8Array(MAX_GB_BYTES+1),fixture().slice(0,30000),fixture(0,0x1c,1),fixture(0,1,1,3),fixture(0,0,1),fixture(0,3,1,0)])assert.throws(()=>validateGb(invalid));
   const corrupted=fixture();corrupted[0x134]^=1;assert.throws(()=>validateGb(corrupted),/contrôle/);
   const sgb=fixture();sgb[0x146]=3;checksum(sgb);assert.throws(()=>validateGb(sgb),/Super Game Boy/);
 });
@@ -94,4 +94,84 @@ test('vendor manifest checks patched core and license, no legacy network or DOM 
   assert.equal(manifest.license,'MIT');
   for(const [path,sum] of Object.entries(manifest.sha256)){const bytes=await readFile(new URL(path,root));assert.equal(createHash('sha256').update(bytes).digest('hex'),sum);}
   const source=await readFile(new URL('core.mjs',root),'utf8');assert.doesNotMatch(source,/\b(?:fetch|XMLHttpRequest|WebSocket|eval|localStorage|XAudioServer)\s*\(|document\.createElement/);
+});
+
+test('MBC2 decodes address bit 8 and mirrors 512 four-bit RAM cells',()=>{
+  const b=fixture(0,5,3);b.fill(0x12,0x4000,0x8000);b.fill(0x34,0x8000,0xc000);
+  const c=createGbCore(b).core;assert.equal(c.memoryRead(0x4000),0x12);
+  c.memoryWrite(0x3100,2);assert.equal(c.memoryRead(0x4000),0x34);
+  c.memoryWrite(0x3100,0);assert.equal(c.memoryRead(0x4000),0x12);
+  assert.equal(c.memoryRead(0xa000),255);
+  c.memoryWrite(0x2000,0x0a);c.memoryWrite(0xa1ff,0xab);assert.equal(c.memoryRead(0xa1ff),0xfb);assert.equal(c.memoryRead(0xbfff),0xfb);
+  c.memoryWrite(0x0100,2);assert.equal(c.memoryRead(0xa1ff),0xfb);
+  c.memoryWrite(0x0000,0);assert.equal(c.memoryRead(0xa1ff),255);
+});
+test('MBC3 without RTC switches ROM/RAM but rejects RTC register access',()=>{
+  const b=fixture(0x80,0x13,3,3);b.fill(0x10,0x4000,0x8000);b.fill(0x20,0x8000,0xc000);
+  const c=createGbCore(b).core;assert.equal(c.cTIMER,false);c.memoryWrite(0x2000,2);assert.equal(c.memoryRead(0x4000),0x20);
+  c.memoryWrite(0x2000,0);assert.equal(c.memoryRead(0x4000),0x10);
+  c.memoryWrite(0,10);c.memoryWrite(0xa000,0x12);c.memoryWrite(0x4000,2);c.memoryWrite(0xa000,0x34);
+  assert.equal(c.memoryRead(0xa000),0x34);c.memoryWrite(0x4000,0);assert.equal(c.memoryRead(0xa000),0x12);
+  c.memoryWrite(0x4000,8);c.memoryWrite(0xa000,0x77);assert.equal(c.memoryRead(0xa000),0xff);
+});
+test('MBC5 9-bit ROM bank register (8 MiB), bank zero and 128 KiB RAM banks', {timeout:10000},()=>{
+  const b=fixture(0x80,0x1b,8,4);
+  b[0x4000]=0x11;b[256*0x4000]=0x88;b[257*0x4000]=0x99;b[0]=0x5a;
+  const c=createGbCore(b).core;assert.equal(c.memoryRead(0x4000),0x11);
+  c.memoryWrite(0x2000,0);c.memoryWrite(0x3000,1);assert.equal(c.memoryRead(0x4000),0x88);
+  c.memoryWrite(0x2000,1);assert.equal(c.memoryRead(0x4000),0x99);
+  c.memoryWrite(0x3000,0);c.memoryWrite(0x2000,0);assert.equal(c.memoryRead(0x4000),0x5a);
+  c.memoryWrite(0,10);c.memoryWrite(0xa000,0x37);c.memoryWrite(0x4000,15);c.memoryWrite(0xa000,0x15);assert.equal(c.memoryRead(0xa000),0x15);
+  c.memoryWrite(0x4000,0);assert.equal(c.memoryRead(0xa000),0x37);
+});
+test('no phantom external RAM on MBC1/3/5 ROM-only boards; unsupported variants stay closed',()=>{
+  for(const type of [1,0x11,0x19]){
+    const c=createGbCore(fixture(0,type,1)).core;c.memoryWrite(0,10);c.memoryWrite(0xa000,0x45);assert.equal(c.memoryRead(0xa000),255);assert.equal(c.MBCRam.length,0);
+  }
+  for(const b of [fixture(0,0x0f,1),fixture(0,0x10,1,2),fixture(0,0x1c,1),fixture(0,5,4),fixture(0,0x13,7,3),fixture(0,0x1b,1,1)])assert.throws(()=>validateGb(b));
+});
+function toneFixture(mode){
+  const b=fixture(mode);b.fill(0,0x150,0x200);
+  const p=[0xf3],ldh=(r,v)=>p.push(0x3e,v,0xe0,r);
+  ldh(0x26,0);ldh(0x26,0x80);ldh(0x24,0x77);ldh(0x25,0x11);
+  ldh(0x10,0);ldh(0x11,0x80);ldh(0x12,0xf0);ldh(0x13,0);ldh(0x14,0x87);
+  p.push(0x18,0xfe);b.set(p,0x150);return b;
+}
+test('real GB and GBC APU output bounded, alternating PCM at the native sample rate',()=>{
+  for(const flag of [0,0x80]){
+    const e=createGbCore(toneFixture(flag));let count=0,min=1,max=-1,all=[];
+    for(let i=0;i<8;i++){e.frame();const pcm=new Float32Array(e.takeAudio());
+      assert.ok(pcm.length>0&&pcm.length<=GB_MAX_AUDIO_FLOATS&&pcm.length%2===0);
+      count+=pcm.length/2;for(const sample of pcm){assert.ok(Number.isFinite(sample)&&Math.abs(sample)<=1);min=Math.min(min,sample);max=Math.max(max,sample);}
+      if(i>=2)all.push(...pcm);assert.equal(e.takeAudio().byteLength,0);
+    }
+    assert.ok(max-min>0.03,'audio variation '+flag);
+    assert.ok(Math.abs(count-8*GB_AUDIO_RATE*(70224/4194304))<20,'correct sample count');
+    const average=all.reduce((a,b)=>a+b,0)/all.length;assert.ok(Math.abs(average)<0.2,'DC blocker');
+    e.core.memoryWrite(0xff26,0);e.frame();const silence=new Float32Array(e.takeAudio());assert.ok(silence.every(v=>v===0));
+  }
+});
+test('Game Boy PCM sink uses native sample rate and adapter only plays during execution', {timeout:10000},async()=>{
+  let rate;
+  class FakeContext{
+    constructor(){this.state='running';this.currentTime=1;this.destination={};}
+    createGain(){return {gain:{value:1},connect(){},disconnect(){}};}
+    createBuffer(c,n,r){rate=r;return {duration:n/r,getChannelData:()=>new Float32Array(n)};}
+    createBufferSource(){return {connect(){},start(){},stop(){},disconnect(){}};}
+    close(){return Promise.resolve();}
+  }
+  const sink=createGbAudio({AudioContextClass:FakeContext});assert.ok(sink.push(new Float32Array(1500).buffer));assert.equal(rate,GB_AUDIO_RATE);sink.close();
+  let callback,played=0,flushed=0,closed=0;
+  const c=canvas(),m=new RuntimeManager();m.register(createGbAdapter({spawn:worker,schedule:fn=>{callback=fn;return 1},cancel:()=>{callback=null;},audioFactory:()=>({push(buffer){assert.ok(buffer.byteLength>0);played++;},unlock(){},flush(){flushed++;},close(){closed++;}})}));
+  await m.stageFile(new File([toneFixture(0x80)],'tone.gbc'));
+  try{await m.start(c.surface);assert.equal(played,0);callback();await until(()=>played>0);await m.pause();const before=played;await m.step();assert.equal(played,before);assert.ok(flushed>0);await m.stop();assert.equal(closed,1);}
+  finally{if(['running','paused','error'].includes(m.snapshot.phase))await m.stop();}
+});
+test('production Worker boots MBC2, MBC3 and MBC5 synthetic cartridges', {timeout:12000},async()=>{
+  for(const [type,size,ram] of [[6,2,0],[0x13,2,3],[0x1b,2,3]]){
+    const c=canvas(),m=new RuntimeManager();m.register(createGbAdapter({spawn:worker,schedule:()=>1,cancel:()=>{},timeoutMs:4000}));
+    await m.stageFile(new File([fixture(0x80,type,size,ram)],'banked.gbc'));
+    try{await m.start(c.surface);await m.pause();await m.step();assert.equal(c.frames.length,2);}
+    finally{if(['running','paused','error'].includes(m.snapshot.phase))await m.stop();}
+  }
 });

@@ -1,5 +1,12 @@
 # Historique
 
+## 0.6.0 - RETRO.02d
+
+- APU GB/GBC stéréo et file Web Audio bornée au taux natif (44 151 Hz), sans pont audio hérité.
+- MBC2, MBC3 sans RTC et MBC5 sans rumble ; cartouches jusqu’à 8 Mio et RAM réellement bornée.
+- Tests de PCM réel, banques ROM/RAM et régression NES ; test de fumée navigateur reproductible, non exécuté faute de Chromium.
+- Jeux commerciaux, lecture audio physique, sauvegardes, RTC et autres variantes non certifiés.
+
 ## 0.5.0 - RETRO.02c
 
 - GameBoy-Online MIT auto-hébergé et adapté à un Worker local sans BIOS, données graphiques de démarrage, réseau ni audio-bridge hérité.
