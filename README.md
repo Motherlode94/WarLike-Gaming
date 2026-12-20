@@ -20,10 +20,18 @@ Tests Node : validation des fiches, import, isolation des données publiques. Le
 
 Les règles du dépôt sont dans `AGENTS.md`.
 
-## WarLike Retro Gaming (RETRO.01, 0.2.0)
+## WarLike Retro Gaming (RETRO.02a, 0.3.0)
 
-L'espace local `/retro/` prépare les prochains moteurs d'émulation sans serveur ni nouvelles dépendances. Le registre expose les systèmes prévus et leur disponibilité réelle. Le contrat d'adaptateur permet de démarrer, mettre en pause, reprendre, avancer d'une image, arrêter et libérer un runtime. Un diagnostic Canvas 2D original valide ce cycle ; aucune console ni ROM commerciale n'est fournie, et aucune compatibilité de jeu n'est certifiée. Les systèmes non installés ne peuvent pas démarrer.
+L'espace local `/retro/` exécute les premiers programmes NES localement, sans serveur ni dépendance réseau. Le registre expose les systèmes prévus et leur disponibilité réelle. Le contrat d'adaptateur permet de démarrer, mettre en pause, reprendre, avancer d'une image, arrêter et libérer un runtime. Un diagnostic Canvas 2D original valide ce cycle. Aucune ROM commerciale ni compatibilité avec un jeu commercial n'est certifiée. Les systèmes non installés ne peuvent pas démarrer.
 
-L'importation lit au maximum 64 octets d'en-tête (fichier de 1 Gio maximum) et conserve le fichier seulement dans la session locale, sans réseau ni stockage permanent. NES et N64 ont des signatures reconnues ; pour les autres familles l'extension n'est qu'un indice, pas une validation. Les fichiers inconnus, archives et contradictions détectées sont refusés. Aucun contenu n'est exécuté par RETRO.01.
+L'importation lit au maximum 64 octets d'en-tête (fichier de 1 Gio maximum) et conserve le fichier seulement dans la session locale, sans réseau ni stockage permanent. NES et N64 ont des signatures reconnues ; pour les autres familles l'extension n'est qu'un indice, pas une validation. Les fichiers inconnus, archives et contradictions détectées sont refusés. RETRO.02a charge les octets d'une ROM NES uniquement dans un Web Worker dédié, après validation supplémentaire.
 
-RETRO.02 et suivants : intégrer des moteurs ouverts, en versions épinglées et auto-hébergées, avec leurs licences, un jeu d'essai autorisé et des tests réels de compatibilité. Le stockage de sauvegardes, les manettes, l'intégration WarLike PC et les outils d'analyse LAB restent à faire. Aucune modification du Worker privé, de la CSP, des déploiements ou de la facturation.
+### RETRO.02a — NES / Famicom
+
+JSNES 2.0.0, moteur JavaScript Apache-2.0 auto-hébergé, sources amont inchangées sous `public/retro/vendor/jsnes/` (licence, auteurs et manifeste SHA-256). Aucun CDN, WASM, BIOS ou jeu téléchargé. Le Worker reçoit une ROM locale avec un fichier iNES 1.0 strict, NTSC, NROM (mapper 0, PRG 16/32 Kio, CHR 0/8 Kio), sans trainer, 4 Mio maximum et longueur exacte. Les autres mappers, fichiers PAL, NES 2.0 et extensions non certifiées ne sont pas pris en charge dans ce lot.
+
+Image native 256 × 240, cadence cible 60 images/s selon l'appareil, clavier (flèches, X, Z, Entrée, Maj droite), pause, reprise, pas d'une image, arrêt. Le focus de l'écran capture uniquement les touches affectées ; perte de focus libère les boutons. Un seul calcul d'image à la fois, délai de 2 s imposé par commande, terminaison du Worker en cas d'erreur ou d'arrêt. Le son est désactivé ; les sauvegardes et autres manettes ne sont pas implémentées.
+
+Certification locale : le test Node worker_threads exécute la source JSNES dans le protocole Worker de production, avec une ROM 6502 originale synthétique générée uniquement dans les tests. Le test vérifie les images, le changement de palette par la touche A, les opérations et la libération ; il ne valide pas Chromium ni une ROM commerciale. La CSP n'a pas été modifiée. Note : aucune certification visuelle navigateur dans cet environnement (Chromium indisponible).
+
+RETRO.02b : élargir le support NES (audio et mappers) et préparer les moteurs Game Boy / Color séparément. RETRO.03 et suivants : intégrer les autres moteurs ouverts avec les mêmes garanties, par étapes. Le stockage de sauvegardes, les manettes, l'intégration WarLike PC et les outils d'analyse LAB restent à faire. Aucune modification du Worker privé, de la CSP, des déploiements ou de la facturation.

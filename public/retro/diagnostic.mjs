@@ -5,6 +5,7 @@ export function createDiagnosticAdapter({schedule=cb=>requestAnimationFrame(cb),
     create({surface}) {
       const ctx=surface?.getContext('2d');
       if(!ctx) throw new Error('Canvas 2D indisponible.');
+      surface.width=640;surface.height=360;
       let frame=0, handle=null, running=false, disposed=false;
       const draw=()=>{
         const w=surface.width,h=surface.height;

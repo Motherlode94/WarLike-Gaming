@@ -3,19 +3,20 @@
 <body><a class="skip" href="#main">Aller au contenu</a>
 <header class="header"><a class="brand" href="../"><span class="mark" aria-hidden="true">W</span><span>WARLIKE<span class="accent"> RETRO GAMING</span></span></a><nav aria-label="Navigation principale"><a href="../">Gaming</a><a href="../games/">Jeux</a><a href="./" aria-current="page">Retro Gaming</a></nav></header>
 <main id="main" class="retro">
-  <div class="retro-heading"><div><h1>Retro Gaming</h1><p>Gestionnaire d’émulation local. Aucun fichier n’est envoyé.</p></div><span class="status">RETRO.01 · Diagnostic disponible</span></div>
+  <div class="retro-heading"><div><h1>Retro Gaming</h1><p>Gestionnaire d’émulation local. Aucun fichier n’est envoyé.</p></div><span class="status">RETRO.02a · Émulation NES</span></div>
   <div class="workspace">
     <aside class="systems panel"><h2>Systèmes</h2><ul id="system-list" aria-label="Systèmes d’émulation"></ul></aside>
     <section class="panel stage" aria-labelledby="selected-title">
       <div class="stage-head"><div><h2 id="selected-title">Diagnostic WarLike</h2><p id="selected-detail">Test du gestionnaire, pas un émulateur.</p></div><span class="status" id="phase" role="status">Prêt</span></div>
-      <canvas id="screen" width="640" height="360" aria-label="Écran du diagnostic" data-frame="0">Le diagnostic nécessite un canvas.</canvas>
+      <canvas id="screen" width="640" height="360" aria-label="Écran du diagnostic" tabindex="0" data-frame="0">Le moteur nécessite un canvas.</canvas>
       <div class="transport" aria-label="Contrôles du moteur">
         <button id="start" type="button" class="primary">Démarrer</button><button id="pause" type="button">Pause</button><button id="resume" type="button">Reprendre</button><button id="step" type="button">Image suivante</button><button id="stop" type="button">Arrêter</button>
       </div>
+      <p id="nes-controls" hidden>Clavier : flèches · X (A) · Z (B) · Entrée (Start) · Maj droite (Select). Clique sur l’écran pour jouer.</p>
       <div id="error" class="error" role="alert" hidden></div>
-      <section class="file-panel" aria-labelledby="file-title"><h3 id="file-title">Fichier local</h3><p>Préparer une ROM ou une image disque que tu es autorisé à utiliser. Les moteurs de consoles ne sont pas encore installés.</p>
+      <section class="file-panel" aria-labelledby="file-title"><h3 id="file-title">Fichier local</h3><p>Préparer une ROM ou une image disque que tu es autorisé à utiliser. NES : ROM iNES NROM (4 Mio maximum). Les autres systèmes restent indisponibles.</p>
         <div class="file-row"><label for="file">Choisir un fichier</label><input id="file" type="file"><button id="clear" type="button" disabled>Retirer</button></div><p id="file-info" aria-live="polite">Aucun fichier sélectionné.</p></section>
     </section>
   </div>
   <noscript>Active JavaScript pour utiliser le gestionnaire local.</noscript>
-</main><footer><span>WARLIKE RETRO GAMING</span><span>Local · Sans moteur distant · Aucun jeu fourni</span></footer></body></html>
+</main><footer><span>WARLIKE RETRO GAMING</span><span>Local · Sans moteur distant · Aucun jeu fourni · <a href="./vendor/jsnes/LICENSE">Licence JSNES</a></span></footer></body></html>
