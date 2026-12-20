@@ -8,18 +8,18 @@ export function validateGb(bytes){
   if(checksum!==bytes[0x14d])throw Error('Somme de contrôle de l’en-tête Game Boy incorrecte.');
   const size=bytes[0x148],type=bytes[0x147],ram=bytes[0x149],flag=bytes[0x143];
   if(size>8||bytes.length!==32768*(2**size))throw Error('Taille de cartouche Game Boy invalide.');
-  // MBC3 variants with RTC and MBC5 variants with rumble are not yet certified.
+  // MBC3 RTC and ordinary MBC3; rumble remains out of scope.
   let boardOk=false,ramBytes=RAM_BYTES[ram];
   if(type===0)boardOk=size===0&&ram===0;
   else if(type===1)boardOk=size<=4&&ram===0;
   else if([2,3].includes(type))boardOk=size<=4&&[2,3].includes(ram);
   else if([5,6].includes(type)){boardOk=size<=3&&ram===0;ramBytes=512;}
-  else if(type===0x11)boardOk=size<=6&&ram===0;
-  else if([0x12,0x13].includes(type))boardOk=size<=6&&[2,3].includes(ram);
+  else if([0x0f,0x11].includes(type))boardOk=size<=6&&ram===0;
+  else if([0x10,0x12,0x13].includes(type))boardOk=size<=6&&[2,3].includes(ram);
   else if(type===0x19)boardOk=ram===0;
   else if([0x1a,0x1b].includes(type))boardOk=[2,3,4,5].includes(ram);
-  if(!boardOk)throw Error('Cartouche non prise en charge : ROM seule, MBC1, MBC2, MBC3 sans RTC ou MBC5 sans rumble.');
-  if(bytes[0x146]!==0)throw Error('Super Game Boy non pris en charge.');
+  if(!boardOk)throw Error('Cartouche non prise en charge : type 0x'+type.toString(16).padStart(2,'0').toUpperCase()+', code ROM 0x'+size.toString(16)+', code RAM 0x'+ram.toString(16)+'. ROM seule, MBC1/2/3 (RTC inclus) ou MBC5 sans rumble.');
+  if(![0,3].includes(bytes[0x146]))throw Error('Indicateur Super Game Boy invalide.');
   const mode=flag===0x80||flag===0xc0?'gbc':'gb';
-  return {mode,type,romBytes:bytes.length,ramBytes};
+  return {mode,type,romBytes:bytes.length,ramBytes,rtc:[0x0f,0x10].includes(type),sgbEnhanced:bytes[0x146]===3};
 }

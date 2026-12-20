@@ -38,11 +38,11 @@ const render=state=>{
       const label=document.createElement('strong');label.textContent=s.label;button.append(label,document.createElement('span'));
       button.addEventListener('click',()=>run(()=>manager.selectSystem(s.id)));li.append(button);$('system-list').append(li);
     }
-    button.lastElementChild.textContent=s.installed?({diagnostic:'Diagnostic installé',nes:'Moteur installé · 6 mappers',gb:'Moteur installé · ROM / 4 MBC',snes:'Expérimental · LoROM/HiROM + audio'}[s.id]):s.family+' · Moteur non installé';
+    button.lastElementChild.textContent=s.installed?({diagnostic:'Diagnostic installé',nes:'Moteur installé · 6 mappers',gb:'Moteur installé · MBC3 RTC inclus',snes:'Expérimental · LoROM/HiROM + audio'}[s.id]):s.family+' · Moteur non installé';
     button.setAttribute('aria-pressed',String(s.id===state.systemId));button.disabled=state.busy||active;
   }
   $('selected-title').textContent=selected.label;
-  $('selected-detail').textContent=selected.installed?({diagnostic:'Test du gestionnaire, pas un émulateur.',nes:'JSNES 2.0.0 · NTSC · vidéo, audio et clavier.',gb:'GameBoy-Online · GB / Color, mode automatique · vidéo, audio et clavier.',snes:'SnesJs · LoROM/HiROM NTSC · vidéo, audio et SRAM volatile · expérimental.'}[selected.id]):'Aucun moteur installé pour ce système.';
+  $('selected-detail').textContent=selected.installed?({diagnostic:'Test du gestionnaire, pas un émulateur.',nes:'JSNES 2.0.0 · NTSC · vidéo, audio et clavier.',gb:'GameBoy-Online · GB / Color, mode automatique · vidéo, audio, clavier et RTC MBC3. Sauvegardes volatiles.',snes:'SnesJs · LoROM/HiROM NTSC · vidéo, audio et SRAM volatile · expérimental.'}[selected.id]):'Aucun moteur installé pour ce système.';
   $('phase').textContent=state.busy?'Opération en cours':({idle:'Prêt',running:'En cours',paused:'En pause',error:'Erreur'})[state.phase];
   $('start').disabled=state.busy||active||!selected.installed||(selected.id!=='diagnostic'&&!state.file?.candidates.includes(selected.id));
   $('pause').disabled=state.busy||state.phase!=='running';

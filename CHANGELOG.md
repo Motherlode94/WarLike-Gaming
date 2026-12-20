@@ -1,5 +1,12 @@
 # Historique
 
+## 0.8.1 - Correctif GB RTC
+
+- MBC3+RTC types 0F et 10 : registres, verrou, latch, halt, compteur jour et carry, horloge de session.
+- Cartouches SGB Enhanced acceptées en mode GB/CGB standard ; fonctions SGB non émulées.
+- Diagnostics affichant les codes réels du type, de la taille ROM et RAM.
+- SRAM et RTC restent volatiles ; pas de sauvegarde persistante.
+
 ## 0.8.0 - RETRO.03b
 
 - SPC700/DSP SnesJs et chargeur WarLike original par protocole de ports, sans IPL ni APU amont embarquant du firmware.
