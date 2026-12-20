@@ -6,7 +6,7 @@ import {readFile,stat} from 'node:fs/promises';
 import {resolve,sep,extname} from 'node:path';
 import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
-import {snesFixture} from '../tests/fixtures/snes-rom.mjs';
+import {snesFixture,snesToneFixture} from '../tests/fixtures/snes-rom.mjs';
 const require=createRequire(import.meta.url);
 let chromium;
 try{({chromium}=require('playwright'));}catch{throw Error('Playwright manquant : voir README (certification navigateur facultative).');}
@@ -46,7 +46,8 @@ try{
     await page.locator('#start').click();await page.waitForFunction(()=>Number(document.querySelector('#screen').dataset.frame)>=3);
     assert.deepEqual(await screen.evaluate(c=>[c.width,c.height]),[width,height]);
     if(audio){await page.locator('#audio-toggle').click();assert.equal(await page.locator('#audio-toggle').getAttribute('aria-pressed'),'true');}
-    else{assert.equal(await page.locator('#audio-controls').isVisible(),false);
+    else assert.equal(await page.locator('#audio-controls').isVisible(),false);
+    if(system==='snes'&&name==='fixture.sfc'){
       await screen.focus();await page.keyboard.down('KeyZ');
       await page.waitForFunction(()=>{const c=document.querySelector('#screen');return c.getContext('2d').getImageData(256,240,1,1).data[1]>200;});
       await page.keyboard.up('KeyZ');
@@ -63,7 +64,8 @@ try{
   await checkSession('fixture.nes',nes(),'nes',256,240);
   await checkSession('fixture.gb',gb(0),'gb',160,144);
   await checkSession('fixture.gbc',gb(0x80),'gb',160,144);
-  await checkSession('fixture.sfc',Buffer.from(snesFixture()),'snes',512,480,false);
+  await checkSession('fixture.sfc',Buffer.from(snesFixture()),'snes',512,480,true);
+  await checkSession('tone.sfc',Buffer.from(snesToneFixture()),'snes',512,480,true);
   await page.setViewportSize({width:390,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Débordement mobile');
   assert.deepEqual(await page.evaluate(()=>window.retroCsp),[],'CSP');assert.deepEqual(errors,[],'Erreurs JavaScript');assert.deepEqual(external,[],'Réseau externe');
   console.log('PASS Chromium : quatre formats, mobile, CSP et réseau local.');

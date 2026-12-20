@@ -1,5 +1,13 @@
 # Historique
 
+## 0.8.0 - RETRO.03b
+
+- SPC700/DSP SnesJs et chargeur WarLike original par protocole de ports, sans IPL ni APU amont embarquant du firmware.
+- PCM stéréo 32 040 Hz et lecture bornée, pause silencieuse et arrêt avec nettoyage.
+- LoROM/HiROM lente/rapide NTSC, SRAM simple volatile de 2 à 32 Kio, masque de banque HiROM et miroirs corrigés.
+- ROM originale 65C816 + programme SPC et BRR synthétique : PCM réel, tests chargeur et Worker.
+- Écho DSP, jeux commerciaux, sauvegardes persistantes, Chromium et audio physique non certifiés.
+
 ## 0.7.0 - RETRO.03a
 
 - SnesJs MIT auto-hébergé et adapté à un module Worker, sans APU/SPC/DSP ni firmware IPL.
